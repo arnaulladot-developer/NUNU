@@ -642,18 +642,6 @@ export interface Fira {
 
 export const FIRES: Fira[] = [
   {
-    id: "els-angels",
-    nom: "Els Àngels",
-    dates: "28 de novembre de 2026",
-    horari: "De 10:00 a 15:00 h",
-  },
-  {
-    id: "can-panxut",
-    nom: "Fira de Can Panxut",
-    dates: "29 de novembre de 2026",
-    horari: "De 10:00 a 18:00 h",
-  },
-  {
     id: "nadal-olot",
     nom: "Fira de Nadal d'Olot",
     dates: "5, 6 i 7 de desembre de 2026",
