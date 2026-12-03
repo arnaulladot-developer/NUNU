@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { ErrorEntorn, llegeixEntorn, llegeixEntornPagaments } from "./env";
+import {
+  ErrorEntorn,
+  llegeixEntorn,
+  llegeixEntornAutenticacio,
+  llegeixEntornPagaments,
+} from "./env";
 
 const AGRUPADA =
   "postgresql://usuari:secret-de-prova@ep-cool-rain-123456-pooler.eu-central-1.aws.neon.tech/neondb?sslmode=require";
@@ -81,5 +86,34 @@ describe("llegeixEntornPagaments", () => {
     expect(() =>
       llegeixEntornPagaments({ ...valides, STRIPE_WEBHOOK_SECRET: "sk_test_x" }),
     ).toThrowError(/whsec_/);
+  });
+});
+
+describe("llegeixEntornAutenticacio", () => {
+  const valides = {
+    BETTER_AUTH_SECRET: "a".repeat(32),
+    SITE_URL: "https://nunu.example/",
+  };
+
+  it("accepta una configuració vàlida i treu la barra final de SITE_URL", () => {
+    expect(llegeixEntornAutenticacio(valides).SITE_URL).toBe("https://nunu.example");
+  });
+
+  it("diu quines variables falten", () => {
+    expect(() => llegeixEntornAutenticacio({})).toThrowError(
+      /BETTER_AUTH_SECRET[\s\S]*SITE_URL/,
+    );
+  });
+
+  it("rebutja un secret curt sense repetir-ne el valor", () => {
+    const curt = "massa-curt-i-secret";
+    try {
+      llegeixEntornAutenticacio({ ...valides, BETTER_AUTH_SECRET: curt });
+      expect.unreachable();
+    } catch (error) {
+      expect(error).toBeInstanceOf(ErrorEntorn);
+      expect(String(error)).toMatch(/32 caràcters/);
+      expect(String(error)).not.toContain(curt);
+    }
   });
 });

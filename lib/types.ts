@@ -11,7 +11,6 @@ export type ScreenId =
   | "contacte"
   | "fires"
   | "seguiment"
-  /** Panell intern de la propietària (ADR-014). No surt a cap menú: només
-   * s'hi arriba introduint les credencials de demostració al formulari de
-   * Seguiment. No és una pantalla pública i no s'indexa mai (`/admin`). */
+  /** Panell intern de la propietària (ADR-021, pas 6). No surt a cap menú i
+   * no s'indexa mai (`/admin`): s'hi entra amb el compte de la propietària. */
   | "admin";

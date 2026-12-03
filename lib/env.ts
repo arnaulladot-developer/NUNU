@@ -16,9 +16,8 @@ import { z } from "zod";
  * (`entornServidor`, `entornPagaments`): així, una base de dades sense Stripe
  * configurat no falla fins que algú demana un pagament.
  *
- * Punt d'extensió: les claus de Resend i el secret de Better Auth s'afegeixen
- * aquí, en el seu propi conjunt, quan es construeixin els passos que les fan
- * servir.
+ * Punt d'extensió: les claus de Resend s'afegeixen aquí, en el seu propi
+ * conjunt, quan es construeixi el pas que les fa servir.
  */
 
 /**
@@ -70,8 +69,21 @@ const esquemaPagaments = z.object({
     .transform((adreca) => adreca.replace(/\/+$/, "")),
 });
 
+/**
+ * Variables de l'accés de la propietària (Better Auth). El secret signa les
+ * galetes de sessió: si es filtra, qualsevol pot fabricar una sessió. Per això
+ * s'exigeix llarg i no es repeteix mai en un error.
+ */
+const esquemaAutenticacio = z.object({
+  BETTER_AUTH_SECRET: z
+    .string({ error: "Falta el secret de les sessions. Genera'l amb: openssl rand -base64 32" })
+    .min(32, { error: "El secret de les sessions ha de tenir 32 caràcters o més." }),
+  SITE_URL: esquemaPagaments.shape.SITE_URL,
+});
+
 export type EntornServidor = z.infer<typeof esquemaServidor>;
 export type EntornPagaments = z.infer<typeof esquemaPagaments>;
+export type EntornAutenticacio = z.infer<typeof esquemaAutenticacio>;
 
 export class ErrorEntorn extends Error {
   constructor(missatge: string) {
@@ -103,8 +115,13 @@ export function llegeixEntornPagaments(font: Font): EntornPagaments {
   return valida(esquemaPagaments, font);
 }
 
+export function llegeixEntornAutenticacio(font: Font): EntornAutenticacio {
+  return valida(esquemaAutenticacio, font);
+}
+
 let memoitzat: EntornServidor | undefined;
 let memoitzatPagaments: EntornPagaments | undefined;
+let memoitzatAutenticacio: EntornAutenticacio | undefined;
 
 export function entornServidor(): EntornServidor {
   memoitzat ??= llegeixEntorn(process.env);
@@ -114,4 +131,9 @@ export function entornServidor(): EntornServidor {
 export function entornPagaments(): EntornPagaments {
   memoitzatPagaments ??= llegeixEntornPagaments(process.env);
   return memoitzatPagaments;
+}
+
+export function entornAutenticacio(): EntornAutenticacio {
+  memoitzatAutenticacio ??= llegeixEntornAutenticacio(process.env);
+  return memoitzatAutenticacio;
 }

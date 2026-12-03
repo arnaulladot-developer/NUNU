@@ -149,6 +149,21 @@ export const stripeEsdeveniments = pgTable("stripe_esdeveniments", {
   rebutEl: timestamp("rebut_el", ambZona).notNull().defaultNow(),
 });
 
+/**
+ * Comptadors del límit de peticions per visitant (`lib/limit/limitador.ts`).
+ * La clau és l'àmbit més una empremta de la IP (mai la IP en clar). Les files
+ * velles s'esborren soles quan s'obre una finestra nova.
+ */
+export const limitPeticions = pgTable(
+  "limit_peticions",
+  {
+    clau: text("clau").primaryKey(),
+    comptador: integer("comptador").notNull(),
+    finestraInici: timestamp("finestra_inici", ambZona).notNull().defaultNow(),
+  },
+  (taula) => [index("limit_peticions_finestra_idx").on(taula.finestraInici)],
+);
+
 export const comandesRelacions = relations(comandes, ({ many }) => ({
   articles: many(comandaArticles),
 }));

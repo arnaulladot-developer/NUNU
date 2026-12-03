@@ -1,44 +1,101 @@
 "use client";
 
 import Image from "next/image";
+import { useRouter } from "next/navigation";
+import { useOptimistic, useState, useTransition } from "react";
 import { ProductImage } from "@/components/ProductImage";
-import { useNavigation } from "@/context/navigation";
-import { useBotiga } from "@/context/botiga";
-import {
-  ESTATS_COMANDA,
-  PRODUCTES,
-  getMida,
-  getProducteById,
-  preuDesDe,
-  type EstatComanda,
-} from "@/lib/data";
+import { canviaEstatAccio, estableixExhauritAccio, sortirAccio } from "@/app/admin/actions";
+import type { ComandaAdmin } from "@/lib/comanda/admin";
+import { ESTATS_COMANDA, PRODUCTES, preuDesDe, type EstatComanda } from "@/lib/data";
 
 /** Només els estats que compten com a feina pendent per a la propietària. */
 const ESTATS_PENDENTS: EstatComanda[] = ["Comprat", "Tramitat"];
 
-/**
- * Panell intern de la propietària (ADR-014, arquitectura.md): comandes
- * rebudes, canvi d'estat i control de quins rams estan exhaurits.
- *
- * És una demostració, no una zona privada de debò: la comprovació de
- * credencials viu al navegador (Seguiment.tsx) i qualsevol pot llegir-la al
- * codi que se li envia. Abans de producció cal autenticació al servidor.
- * Per això el panell ho diu obertament a dalt de tot, en lloc de fer veure
- * que és segur.
- */
-export function Admin() {
-  const { goTo } = useNavigation();
-  const { comandes, canviarEstat, exhaurits, esExhaurit, commutarExhaurit, tancarSessioAdmin } =
-    useBotiga();
+const formatEuros = new Intl.NumberFormat("ca-ES", { style: "currency", currency: "EUR" });
+const formatData = new Intl.DateTimeFormat("ca-ES", {
+  dateStyle: "long",
+  timeStyle: "short",
+  timeZone: "Europe/Madrid",
+});
 
-  const pendents = comandes.filter((comanda) =>
+function euros(cents: number): string {
+  return formatEuros.format(cents / 100);
+}
+
+function classeEstat(estat: EstatComanda): string {
+  return estat
+    .toLowerCase()
+    .replace("·", "")
+    .replace(/[^a-z]/g, "");
+}
+
+interface AdminProps {
+  comandes: ComandaAdmin[];
+  /** Identificadors dels productes exhaurits. */
+  exhaurits: string[];
+}
+
+/**
+ * Panell intern de la propietària (ADR-021, pas 6): comandes pagades, canvi
+ * d'estat i control de quins productes estan exhaurits. Les dades i les
+ * accions viuen al servidor; la pàgina (`app/admin/page.tsx`) ja ha comprovat
+ * la sessió i cada acció la torna a comprovar. El canvi es veu a l'instant i
+ * es desfà sol si el servidor el rebutja.
+ */
+export function Admin({ comandes, exhaurits }: AdminProps) {
+  const router = useRouter();
+  const [, iniciaTransicio] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+
+  const [comandesVistes, canviaComandaVista] = useOptimistic(
+    comandes,
+    (actuals, canvi: { id: string; estat: EstatComanda }) =>
+      actuals.map((comanda) =>
+        comanda.id === canvi.id ? { ...comanda, estat: canvi.estat } : comanda,
+      ),
+  );
+  const [exhauritsVistos, canviaExhauritVist] = useOptimistic(
+    exhaurits,
+    (actuals, canvi: { productId: string; exhaurit: boolean }) =>
+      canvi.exhaurit
+        ? [...new Set([...actuals, canvi.productId])]
+        : actuals.filter((id) => id !== canvi.productId),
+  );
+
+  const pendents = comandesVistes.filter((comanda) =>
     ESTATS_PENDENTS.includes(comanda.estat),
   ).length;
-  const enviades = comandes.filter((comanda) => comanda.estat === "Enviat").length;
+  const enviades = comandesVistes.filter((comanda) => comanda.estat === "Enviat").length;
+
+  function resol(resultat: { ok: boolean; missatge?: string }) {
+    if (resultat.ok) {
+      setError(null);
+      return;
+    }
+    setError(resultat.missatge ?? "No s'ha pogut desar el canvi.");
+    router.refresh();
+  }
+
+  function handleEstat(comandaId: string, estat: EstatComanda) {
+    iniciaTransicio(async () => {
+      canviaComandaVista({ id: comandaId, estat });
+      resol(await canviaEstatAccio(comandaId, estat));
+    });
+  }
+
+  function handleExhaurit(productId: string, exhaurit: boolean) {
+    iniciaTransicio(async () => {
+      canviaExhauritVist({ productId, exhaurit });
+      resol(await estableixExhauritAccio(productId, exhaurit));
+    });
+  }
 
   function handleSortir() {
-    tancarSessioAdmin();
-    goTo("seguiment");
+    iniciaTransicio(async () => {
+      await sortirAccio();
+      router.push("/admin/entrada");
+      router.refresh();
+    });
   }
 
   return (
@@ -70,18 +127,16 @@ export function Admin() {
       </header>
 
       <div className="contenidor admin">
-        <p className="admin-avis">
-          <strong>Demostració.</strong> Aquesta zona encara no està protegida
-          de debò: la contrasenya viu al navegador i qualsevol la pot llegir.
-          Abans de posar la web en marxa cal connectar-hi autenticació real al
-          servidor. Els canvis que facis aquí es guarden només en aquest
-          navegador.
-        </p>
+        {error && (
+          <p className="admin-avis" role="alert">
+            {error}
+          </p>
+        )}
 
         <div className="admin-resum">
           <div className="admin-xifra">
-            <span className="admin-xifra-valor">{comandes.length}</span>
-            <span className="admin-xifra-etiqueta">Comandes</span>
+            <span className="admin-xifra-valor">{comandesVistes.length}</span>
+            <span className="admin-xifra-etiqueta">Comandes pagades</span>
           </div>
           <div className="admin-xifra">
             <span className="admin-xifra-valor">{pendents}</span>
@@ -92,33 +147,36 @@ export function Admin() {
             <span className="admin-xifra-etiqueta">En camí</span>
           </div>
           <div className="admin-xifra">
-            <span className="admin-xifra-valor">{exhaurits.length}</span>
-            <span className="admin-xifra-etiqueta">Rams exhaurits</span>
+            <span className="admin-xifra-valor">{exhauritsVistos.length}</span>
+            <span className="admin-xifra-etiqueta">Productes exhaurits</span>
           </div>
         </div>
 
         <section className="admin-seccio">
           <div className="admin-seccio-cap">
             <h2>Comandes</h2>
-            <p>Canvia l&apos;estat i el client el veurà a Seguiment de comanda.</p>
+            <p>Només hi surten les comandes ja pagades, les més recents primer.</p>
           </div>
 
-          <div className="admin-comandes">
-            {comandes.map((comanda) => {
-              const producte = getProducteById(comanda.productId);
-              const mida = producte ? getMida(producte, comanda.midaId) : undefined;
-              const estatClasse = comanda.estat
-                .toLowerCase()
-                .replace("·", "")
-                .replace(/[^a-z]/g, "");
-              return (
+          {comandesVistes.length === 0 ? (
+            <div className="seguiment-detall">
+              <p>
+                <strong>Encara no hi ha cap comanda pagada.</strong>
+              </p>
+              <p>Quan un client pagui, la comanda apareixerà aquí amb les seves dades.</p>
+            </div>
+          ) : (
+            <div className="admin-comandes">
+              {comandesVistes.map((comanda) => (
                 <article key={comanda.id} className="admin-comanda">
                   <div className="admin-comanda-cap">
                     <div>
                       <p className="admin-comanda-id">{comanda.id}</p>
-                      <p className="admin-comanda-data">{comanda.data}</p>
+                      <p className="admin-comanda-data">
+                        Pagada el {formatData.format(new Date(comanda.pagatEl))}
+                      </p>
                     </div>
-                    <span className={`admin-estat admin-estat--${estatClasse}`}>
+                    <span className={`admin-estat admin-estat--${classeEstat(comanda.estat)}`}>
                       {comanda.estat}
                     </span>
                   </div>
@@ -136,23 +194,29 @@ export function Admin() {
                     </div>
                     <div className="admin-comanda-bloc">
                       <p className="admin-etiqueta">Comanda</p>
-                      <p>
-                        {producte ? producte.nom : comanda.productId}
-                        {producte && producte.mides.length > 1 && mida
-                          ? ` (${mida.etiqueta})`
-                          : ""}{" "}
-                        × {comanda.quantitat}
+                      {comanda.linies.map((linia) => (
+                        <p key={`${linia.productId}:${linia.etiquetaMida}`}>
+                          {linia.nomProducte} ({linia.etiquetaMida}) × {linia.quantitat}
+                        </p>
+                      ))}
+                      <p className="admin-suau">
+                        Enviament:{" "}
+                        {comanda.importEnviamentCents === 0
+                          ? "gratuït"
+                          : euros(comanda.importEnviamentCents)}
                       </p>
-                      <p className="admin-total">{comanda.total} €</p>
+                      <p className="admin-total">{euros(comanda.importTotalCents)}</p>
                     </div>
                   </div>
 
-                  {comanda.comentari && (
-                    <p className="admin-comentari">
-                      <span className="admin-etiqueta">Nota del client</span>
-                      {comanda.comentari}
-                    </p>
-                  )}
+                  {comanda.linies
+                    .filter((linia) => linia.comentari)
+                    .map((linia) => (
+                      <p key={`nota-${linia.productId}:${linia.etiquetaMida}`} className="admin-comentari">
+                        <span className="admin-etiqueta">Nota del client · {linia.nomProducte}</span>
+                        {linia.comentari}
+                      </p>
+                    ))}
 
                   <div className="admin-comanda-accions">
                     <label htmlFor={`estat-${comanda.id}`}>Estat</label>
@@ -160,7 +224,7 @@ export function Admin() {
                       id={`estat-${comanda.id}`}
                       value={comanda.estat}
                       onChange={(event) =>
-                        canviarEstat(comanda.id, event.target.value as EstatComanda)
+                        handleEstat(comanda.id, event.target.value as EstatComanda)
                       }
                     >
                       {ESTATS_COMANDA.map((estat) => (
@@ -171,23 +235,24 @@ export function Admin() {
                     </select>
                   </div>
                 </article>
-              );
-            })}
-          </div>
+              ))}
+            </div>
+          )}
         </section>
 
         <section className="admin-seccio">
           <div className="admin-seccio-cap">
             <h2>Estoc</h2>
             <p>
-              Marca un ram com a exhaurit i deixarà d&apos;acceptar comandes a
-              la botiga fins que el tornis a activar.
+              Marca un producte com a exhaurit i deixarà d&apos;acceptar comandes a la
+              botiga fins que el tornis a activar. La botiga pot trigar uns segons a
+              mostrar el canvi.
             </p>
           </div>
 
           <div className="admin-estoc">
             {PRODUCTES.map((producte) => {
-              const fora = esExhaurit(producte.id);
+              const fora = exhauritsVistos.includes(producte.id);
               return (
                 <article
                   key={producte.id}
@@ -208,7 +273,7 @@ export function Admin() {
                     className={`boto ${
                       fora ? "boto-principal" : "boto-secundari sobre-clar"
                     } admin-ram-boto`}
-                    onClick={() => commutarExhaurit(producte.id)}
+                    onClick={() => handleExhaurit(producte.id, !fora)}
                   >
                     {fora ? "Tornar a vendre" : "Marcar exhaurit"}
                   </button>

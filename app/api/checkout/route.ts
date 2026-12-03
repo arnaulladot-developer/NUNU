@@ -9,15 +9,18 @@ import {
 } from "@/lib/comanda/repositori";
 import { baseDeDades } from "@/lib/db";
 import { entornPagaments } from "@/lib/env";
+import { limitaVisitant } from "@/lib/limit";
 
 /**
  * Pas de la cistella al pagament (ADR-021, pas 3). Rep la cistella, recalcula
  * els imports al servidor i retorna l'adreça de Stripe Checkout on ha d'anar el
  * client. No rep ni accepta cap preu del navegador.
  *
- * Pendent abans d'obrir-ho al públic: límit de peticions per IP. Cada petició
- * vàlida crea una fila i una sessió de Stripe.
+ * Cada petició vàlida crea una fila i una sessió de Stripe, així que hi ha un
+ * límit per visitant: 10 peticions cada 10 minuts (`lib/limit`).
  */
+const LIMIT = { maxim: 10, finestraSegons: 600 };
+
 export async function POST(request: Request): Promise<Response> {
   let entorn;
   try {
@@ -42,6 +45,25 @@ export async function POST(request: Request): Promise<Response> {
 
   if (!request.headers.get("content-type")?.includes("application/json")) {
     return Response.json({ error: "La petició ha de ser JSON." }, { status: 415 });
+  }
+
+  try {
+    const limit = await limitaVisitant("checkout", request.headers, LIMIT);
+    if (!limit.permesa) {
+      return Response.json(
+        { error: "Has fet massa intents. Espera uns minuts i torna-ho a provar." },
+        { status: 429, headers: { "Retry-After": String(limit.reintentarEnSegons) } },
+      );
+    }
+  } catch (error) {
+    console.error(
+      "Checkout: no s'ha pogut aplicar el límit de peticions.",
+      error instanceof Error ? error.message : String(error),
+    );
+    return Response.json(
+      { error: "El pagament no està disponible ara mateix. Torna-ho a provar més tard." },
+      { status: 503 },
+    );
   }
 
   let cos: unknown;

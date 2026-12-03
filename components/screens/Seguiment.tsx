@@ -4,57 +4,67 @@ import { useState, type FormEvent } from "react";
 import Image from "next/image";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
-import { useNavigation } from "@/context/navigation";
-import { useBotiga } from "@/context/botiga";
-import { CONTACTE } from "@/lib/data";
+import { consultaSeguimentAccio } from "@/app/seguiment/actions";
+import type { ComandaSeguiment } from "@/lib/comanda/seguiment";
+import { CONTACTE, type EstatComanda } from "@/lib/data";
 
-/** Credencials de demostració del panell intern (ADR-014). No són cap
- * mesura de seguretat: viuen al codi que s'envia al navegador i qualsevol
- * les pot llegir. Serveixen per ensenyar el panell a la clienta i prou —
- * abans de producció, autenticació real al servidor. */
-const CORREU_PROPIETARIA = "hola@nunuflowers.com";
-const CLAU_PROPIETARIA = "nunu-flowers";
+/** Camí d'una comanda; la cancel·lació és una sortida i no hi surt. */
+const PASSOS: Exclude<EstatComanda, "Cancel·lada">[] = ["Comprat", "Tramitat", "Enviat", "Arribat"];
+
+const TITOLS: Record<EstatComanda, string> = {
+  Comprat: "Hem rebut la teva comanda",
+  Tramitat: "La Núria està preparant la teva comanda",
+  Enviat: "La teva comanda ja està enviada",
+  Arribat: "La teva comanda ha arribat",
+  "Cancel·lada": "Aquesta comanda s'ha cancel·lat",
+};
+
+const formatEuros = new Intl.NumberFormat("ca-ES", { style: "currency", currency: "EUR" });
+const formatData = new Intl.DateTimeFormat("ca-ES", { dateStyle: "long", timeZone: "Europe/Madrid" });
 
 /**
- * Demostració purament de client, sense backend real (mateix criteri que
- * el formulari de Contacte): en enviar el formulari de cerca s'amaga i
- * apareix un resultat ja preparat. L'excepció és la combinació de
- * credencials de la propietària, que porta al panell intern (ADR-014).
+ * Seguiment públic d'una comanda: el client posa el número de comanda i el
+ * correu amb què ha pagat, i el servidor li diu en quin punt és. No es mostra
+ * mai l'adreça ni el telèfon (`lib/comanda/seguiment.ts`).
  */
 export function Seguiment() {
-  const [mostraResultat, setMostraResultat] = useState(false);
+  const [resultat, setResultat] = useState<ComandaSeguiment | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [consultant, setConsultant] = useState(false);
   const [comanda, setComanda] = useState("");
   const [correu, setCorreu] = useState("");
-  const { goTo } = useNavigation();
-  const { obrirSessioAdmin } = useBotiga();
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-
-    const esPropietaria =
-      correu.trim().toLowerCase() === CORREU_PROPIETARIA &&
-      comanda.trim().toLowerCase() === CLAU_PROPIETARIA;
-
-    if (esPropietaria) {
-      obrirSessioAdmin();
-      goTo("admin");
-      return;
+    setConsultant(true);
+    setError(null);
+    try {
+      const resposta = await consultaSeguimentAccio(comanda, correu);
+      if (resposta.ok) {
+        setResultat(resposta.comanda);
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      } else {
+        setError(resposta.missatge);
+      }
+    } catch {
+      setError("No s'ha pogut consultar la comanda. Torna-ho a provar d'aquí a una estona.");
+    } finally {
+      setConsultant(false);
     }
-
-    setMostraResultat(true);
-    window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   function handleTornar() {
-    setMostraResultat(false);
+    setResultat(null);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
+
+  const posicio = resultat ? PASSOS.findIndex((passo) => passo === resultat.estat) : -1;
 
   return (
     <section>
       <SiteHeader />
 
-      {!mostraResultat && (
+      {!resultat && (
         <div className="contenidor">
           <div className="seguiment-cerca">
             <div className="seguiment-cerca-graella">
@@ -74,17 +84,25 @@ export function Seguiment() {
                 <p className="num-comanda">Seguiment de comanda</p>
                 <h1>Consulta l&apos;estat del teu ram</h1>
                 <p className="seguiment-intro">
-                  Introdueix el número de comanda que et vam enviar per
-                  correu i l&apos;adreça electrònica amb què vas comprar.
+                  Escriu el número de comanda i el correu electrònic amb què
+                  has pagat.
                 </p>
                 <form onSubmit={handleSubmit}>
+                  {error && (
+                    <p className="admin-avis" role="alert">
+                      {error}
+                    </p>
+                  )}
                   <div className="camp">
                     <label htmlFor="seg-comanda">Número de comanda</label>
                     <input
                       type="text"
                       id="seg-comanda"
                       name="seg-comanda"
-                      placeholder="Per exemple, NF-8K2P91Q"
+                      placeholder="Per exemple, NF-7QXT2M9K"
+                      autoComplete="off"
+                      autoCapitalize="characters"
+                      spellCheck={false}
                       value={comanda}
                       onChange={(event) => setComanda(event.target.value)}
                       required
@@ -99,6 +117,7 @@ export function Seguiment() {
                       id="seg-correu"
                       name="seg-correu"
                       placeholder="nom@exemple.cat"
+                      autoComplete="email"
                       value={correu}
                       onChange={(event) => setCorreu(event.target.value)}
                       required
@@ -108,15 +127,15 @@ export function Seguiment() {
                     type="submit"
                     className="boto boto-principal"
                     style={{ width: "100%" }}
+                    disabled={consultant}
                   >
-                    Veure l&apos;estat
+                    {consultant ? "Consultant…" : "Veure l'estat"}
                   </button>
                 </form>
                 <p className="contacte-nota">
-                  El número de comanda surt al correu de confirmació — mai
-                  és el número de la comanda anterior més u, perquè no es
-                  pugui endevinar. Si no el trobes, escriu-nos per WhatsApp:
-                  {CONTACTE.telefon}.
+                  El número de comanda és el que vas veure en acabar de pagar
+                  i comença per NF-. Si no el trobes, escriu-nos per WhatsApp:{" "}
+                  <a href={CONTACTE.whatsappHref}>{CONTACTE.telefon}</a>.
                 </p>
               </div>
             </div>
@@ -124,7 +143,7 @@ export function Seguiment() {
         </div>
       )}
 
-      {mostraResultat && (
+      {resultat && (
         <div className="contenidor-estret">
           <div className="seguiment">
             <button
@@ -136,38 +155,42 @@ export function Seguiment() {
               Fer una altra cerca
             </button>
             <div className="seguiment-cap">
-              <p className="num-comanda">Comanda #NF-7QXT2M9K</p>
-              <h1>El teu ram està en camí</h1>
+              <p className="num-comanda">Comanda {resultat.id}</p>
+              <h1>{TITOLS[resultat.estat]}</h1>
             </div>
 
-            <div className="estats">
-              <div className="estat fet">
-                <div className="punt" />
-                <span>Comprat</span>
+            {posicio >= 0 && (
+              <div className="estats">
+                {PASSOS.map((passo, index) => (
+                  <div
+                    key={passo}
+                    className={`estat${index < posicio ? " fet" : ""}${index === posicio ? " actual" : ""}`}
+                  >
+                    <div className="punt" />
+                    <span>{passo}</span>
+                  </div>
+                ))}
               </div>
-              <div className="estat fet">
-                <div className="punt" />
-                <span>Tramitat</span>
-              </div>
-              <div className="estat actual">
-                <div className="punt" />
-                <span>Enviat</span>
-              </div>
-              <div className="estat">
-                <div className="punt" />
-                <span>Arribat</span>
-              </div>
-            </div>
+            )}
 
             <div className="seguiment-detall">
+              {resultat.linies.map((linia) => (
+                <p key={`${linia.nomProducte}:${linia.etiquetaMida}`}>
+                  <strong>{linia.nomProducte}</strong> ({linia.etiquetaMida}) × {linia.quantitat}
+                </p>
+              ))}
               <p>
-                <strong>Vesc</strong> · 38 €
+                Enviament:{" "}
+                {resultat.importEnviamentCents === 0
+                  ? "gratuït"
+                  : formatEuros.format(resultat.importEnviamentCents / 100)}
+                {" · "}Total: {formatEuros.format(resultat.importTotalCents / 100)}
               </p>
+              <p>Pagada el {formatData.format(new Date(resultat.pagatEl))}.</p>
               <p>
-                Enviat el 17 de setembre amb GLS. Arribada estimada: 2-3 dies
-                laborables.
+                Qualsevol dubte, escriu-nos per WhatsApp:{" "}
+                <a href={CONTACTE.whatsappHref}>{CONTACTE.telefon}</a>.
               </p>
-              <p>Qualsevol dubte, escriu-nos per WhatsApp: {CONTACTE.telefon}.</p>
             </div>
           </div>
         </div>
