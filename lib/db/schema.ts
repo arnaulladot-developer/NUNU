@@ -19,6 +19,10 @@ import { ESTATS_COMANDA } from "../data";
  * Els imports es desen en cèntims (enters): Stripe treballa en cèntims i els
  * decimals de coma flotant no s'han d'usar per a diners.
  *
+ * El client no escriu dades a la nostra web: les recull Stripe Checkout i el
+ * webhook les copia a la comanda en confirmar el pagament (pas 4). Per això
+ * són opcionals fins que la comanda és pagada.
+ *
  * Dos estats separats a propòsit. `estatPagament` diu si Stripe ha confirmat
  * el cobrament; `estat` és el pas de la preparació i l'enviament que veu la
  * Núria. Una comanda nova és «pendent» fins que el webhook de Stripe en
@@ -57,10 +61,12 @@ export const comandes = pgTable(
     estatPagament: estatPagamentEnum("estat_pagament").notNull().default("pendent"),
     pagatEl: timestamp("pagat_el", ambZona),
 
-    client: text("client").notNull(),
-    correu: text("correu").notNull(),
-    telefon: text("telefon").notNull(),
-    adreca: text("adreca").notNull(),
+    // Les omple el webhook amb el que el client ha escrit a Stripe Checkout;
+    // fins que el pagament es confirma no hi ha dades personals a la comanda.
+    client: text("client"),
+    correu: text("correu"),
+    telefon: text("telefon"),
+    adreca: text("adreca"),
 
     importProductesCents: integer("import_productes_cents").notNull(),
     importEnviamentCents: integer("import_enviament_cents").notNull(),
@@ -79,6 +85,15 @@ export const comandes = pgTable(
       sql`${taula.importProductesCents} >= 0
         and ${taula.importEnviamentCents} >= 0
         and ${taula.importTotalCents} = ${taula.importProductesCents} + ${taula.importEnviamentCents}`,
+    ),
+    // Una comanda pagada ha de dur les dades per preparar-la i enviar-la.
+    check(
+      "comandes_dades_client_ck",
+      sql`${taula.estatPagament} <> 'pagat'
+        or (${taula.client} is not null
+          and ${taula.correu} is not null
+          and ${taula.telefon} is not null
+          and ${taula.adreca} is not null)`,
     ),
   ],
 );

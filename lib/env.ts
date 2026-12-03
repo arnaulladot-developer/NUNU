@@ -12,8 +12,13 @@ import { z } from "zod";
  * repeteixen mai el valor: una cadena de connexió duu la contrasenya i no ha
  * d'acabar als registres.
  *
- * Punt d'extensió: les claus de Stripe, de Resend i el secret de Better Auth
- * s'afegeixen aquí quan es construeixin els passos que les fan servir.
+ * Cada funcionalitat té el seu conjunt de variables i la seva funció
+ * (`entornServidor`, `entornPagaments`): així, una base de dades sense Stripe
+ * configurat no falla fins que algú demana un pagament.
+ *
+ * Punt d'extensió: les claus de Resend i el secret de Better Auth s'afegeixen
+ * aquí, en el seu propi conjunt, quan es construeixin els passos que les fan
+ * servir.
  */
 
 /**
@@ -43,7 +48,30 @@ const esquemaServidor = z.object({
     }),
 });
 
+/**
+ * Variables del pagament amb Stripe. `SITE_URL` és obligatòria aquí i no cau a
+ * cap adreça per defecte: Stripe redirigeix el client a aquesta adreça en
+ * acabar, i enviar-lo a un lloc equivocat en silenci costaria vendes.
+ */
+const esquemaPagaments = z.object({
+  STRIPE_SECRET_KEY: z
+    .string({ error: "Falta la clau secreta de Stripe (sk_test_… en mode de prova)." })
+    .regex(/^(sk|rk)_(test|live)_/, {
+      error: "No sembla una clau secreta de Stripe: ha de començar per sk_test_ o sk_live_.",
+    }),
+  STRIPE_WEBHOOK_SECRET: z
+    .string({ error: "Falta el secret de signatura del webhook de Stripe (whsec_…)." })
+    .startsWith("whsec_", { error: "El secret del webhook ha de començar per whsec_." }),
+  SITE_URL: z
+    .url({
+      protocol: /^https?$/,
+      error: "Falta l'adreça pública de la web (https://…), sense barra final.",
+    })
+    .transform((adreca) => adreca.replace(/\/+$/, "")),
+});
+
 export type EntornServidor = z.infer<typeof esquemaServidor>;
+export type EntornPagaments = z.infer<typeof esquemaPagaments>;
 
 export class ErrorEntorn extends Error {
   constructor(missatge: string) {
@@ -52,11 +80,10 @@ export class ErrorEntorn extends Error {
   }
 }
 
-/** Valida un conjunt de variables. Separada de `process.env` perquè es pugui provar. */
-export function llegeixEntorn(
-  font: Readonly<Record<string, string | undefined>>,
-): EntornServidor {
-  const resultat = esquemaServidor.safeParse(font);
+type Font = Readonly<Record<string, string | undefined>>;
+
+function valida<T extends z.ZodType>(esquema: T, font: Font): z.infer<T> {
+  const resultat = esquema.safeParse(font);
   if (resultat.success) return resultat.data;
 
   const detalls = resultat.error.issues
@@ -67,9 +94,24 @@ export function llegeixEntorn(
   );
 }
 
+/** Valida un conjunt de variables. Separada de `process.env` perquè es pugui provar. */
+export function llegeixEntorn(font: Font): EntornServidor {
+  return valida(esquemaServidor, font);
+}
+
+export function llegeixEntornPagaments(font: Font): EntornPagaments {
+  return valida(esquemaPagaments, font);
+}
+
 let memoitzat: EntornServidor | undefined;
+let memoitzatPagaments: EntornPagaments | undefined;
 
 export function entornServidor(): EntornServidor {
   memoitzat ??= llegeixEntorn(process.env);
   return memoitzat;
+}
+
+export function entornPagaments(): EntornPagaments {
+  memoitzatPagaments ??= llegeixEntornPagaments(process.env);
+  return memoitzatPagaments;
 }

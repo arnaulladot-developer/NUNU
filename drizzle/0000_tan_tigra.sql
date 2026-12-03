@@ -19,10 +19,10 @@ CREATE TABLE "comandes" (
 	"estat" "estat_comanda" DEFAULT 'Comprat' NOT NULL,
 	"estat_pagament" "estat_pagament" DEFAULT 'pendent' NOT NULL,
 	"pagat_el" timestamp with time zone,
-	"client" text NOT NULL,
-	"correu" text NOT NULL,
-	"telefon" text NOT NULL,
-	"adreca" text NOT NULL,
+	"client" text,
+	"correu" text,
+	"telefon" text,
+	"adreca" text,
 	"import_productes_cents" integer NOT NULL,
 	"import_enviament_cents" integer NOT NULL,
 	"import_total_cents" integer NOT NULL,
@@ -30,7 +30,12 @@ CREATE TABLE "comandes" (
 	"stripe_pagament_id" text,
 	CONSTRAINT "comandes_imports_ck" CHECK ("comandes"."import_productes_cents" >= 0
         and "comandes"."import_enviament_cents" >= 0
-        and "comandes"."import_total_cents" = "comandes"."import_productes_cents" + "comandes"."import_enviament_cents")
+        and "comandes"."import_total_cents" = "comandes"."import_productes_cents" + "comandes"."import_enviament_cents"),
+	CONSTRAINT "comandes_dades_client_ck" CHECK ("comandes"."estat_pagament" <> 'pagat'
+        or ("comandes"."client" is not null
+          and "comandes"."correu" is not null
+          and "comandes"."telefon" is not null
+          and "comandes"."adreca" is not null))
 );
 --> statement-breakpoint
 CREATE TABLE "rams_exhaurits" (

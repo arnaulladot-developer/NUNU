@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ErrorEntorn, llegeixEntorn } from "./env";
+import { ErrorEntorn, llegeixEntorn, llegeixEntornPagaments } from "./env";
 
 const AGRUPADA =
   "postgresql://usuari:secret-de-prova@ep-cool-rain-123456-pooler.eu-central-1.aws.neon.tech/neondb?sslmode=require";
@@ -47,5 +47,39 @@ describe("llegeixEntorn", () => {
     expect(missatgeDeError({ DATABASE_URL: "no-es-una-url-secret-de-prova" })).not.toContain(
       "secret-de-prova",
     );
+  });
+});
+
+describe("llegeixEntornPagaments", () => {
+  const valides = {
+    STRIPE_SECRET_KEY: "sk_test_abc123",
+    STRIPE_WEBHOOK_SECRET: "whsec_abc123",
+    SITE_URL: "https://nunu.example/",
+  };
+
+  it("accepta una configuració vàlida i treu la barra final de SITE_URL", () => {
+    expect(llegeixEntornPagaments(valides).SITE_URL).toBe("https://nunu.example");
+  });
+
+  it("diu quines variables falten", () => {
+    expect(() => llegeixEntornPagaments({})).toThrowError(/STRIPE_SECRET_KEY[\s\S]*STRIPE_WEBHOOK_SECRET[\s\S]*SITE_URL/);
+  });
+
+  it("rebutja claus amb un format que no és de Stripe sense repetir-ne el valor", () => {
+    const secret = "contrasenya-secreta-que-no-ha-de-sortir";
+    try {
+      llegeixEntornPagaments({ ...valides, STRIPE_SECRET_KEY: secret });
+      expect.unreachable();
+    } catch (error) {
+      expect(error).toBeInstanceOf(ErrorEntorn);
+      expect(String(error)).toMatch(/sk_test_/);
+      expect(String(error)).not.toContain(secret);
+    }
+  });
+
+  it("rebutja un secret de webhook que no és un whsec_", () => {
+    expect(() =>
+      llegeixEntornPagaments({ ...valides, STRIPE_WEBHOOK_SECRET: "sk_test_x" }),
+    ).toThrowError(/whsec_/);
   });
 });

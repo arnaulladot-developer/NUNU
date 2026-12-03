@@ -1,5 +1,5 @@
 {
-  "id": "6103f413-6f94-4e6e-b83d-5b508c6f9658",
+  "id": "718de634-5304-4025-8028-57f23cbaf196",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -173,25 +173,25 @@
           "name": "client",
           "type": "text",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "correu": {
           "name": "correu",
           "type": "text",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "telefon": {
           "name": "telefon",
           "type": "text",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "adreca": {
           "name": "adreca",
           "type": "text",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "import_productes_cents": {
           "name": "import_productes_cents",
@@ -270,6 +270,10 @@
         "comandes_imports_ck": {
           "name": "comandes_imports_ck",
           "value": "\"comandes\".\"import_productes_cents\" >= 0\n        and \"comandes\".\"import_enviament_cents\" >= 0\n        and \"comandes\".\"import_total_cents\" = \"comandes\".\"import_productes_cents\" + \"comandes\".\"import_enviament_cents\""
+        },
+        "comandes_dades_client_ck": {
+          "name": "comandes_dades_client_ck",
+          "value": "\"comandes\".\"estat_pagament\" <> 'pagat'\n        or (\"comandes\".\"client\" is not null\n          and \"comandes\".\"correu\" is not null\n          and \"comandes\".\"telefon\" is not null\n          and \"comandes\".\"adreca\" is not null)"
         }
       },
       "isRLSEnabled": false
