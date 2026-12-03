@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray, lt, sql } from "drizzle-orm";
 import type { BaseDeDades } from "@/lib/db";
 import { comandaArticles, comandes, ramsExhaurits } from "@/lib/db/schema";
 import { generaIdComanda } from "./id";
@@ -82,6 +82,36 @@ export async function marcaComandaCaducada(
     .update(comandes)
     .set({ estatPagament: "caducat" })
     .where(and(eq(comandes.id, comandaId), eq(comandes.estatPagament, "pendent")));
+}
+
+/**
+ * Dies que es guarda una comanda que no s'ha pagat. Una sessió de Stripe
+ * caduca en 24 hores, però un pagament asíncron (Bizum) pot confirmar-se dies
+ * després i el webhook accepta pagaments tardans sobre comandes caducades:
+ * esborrar-les massa aviat deixaria un cobrament sense comanda.
+ */
+export const DIES_COMANDA_NO_PAGADA = 30;
+
+/**
+ * Esborra les comandes pendents o caducades que ja no poden cobrar-se. Les
+ * línies se'n van amb elles (`on delete cascade`). Només toca comandes sense
+ * pagar, que no tenen dades personals; mai una de pagada. Retorna quantes n'ha
+ * esborrat.
+ */
+export async function netejaComandesNoPagades(
+  db: BaseDeDades,
+  dies: number = DIES_COMANDA_NO_PAGADA,
+): Promise<number> {
+  const esborrades = await db
+    .delete(comandes)
+    .where(
+      and(
+        inArray(comandes.estatPagament, ["pendent", "caducat"]),
+        lt(comandes.creadaEl, sql`now() - make_interval(days => ${dies})`),
+      ),
+    )
+    .returning({ id: comandes.id });
+  return esborrades.length;
 }
 
 /** Productes que la Núria ha marcat com a exhaurits. */

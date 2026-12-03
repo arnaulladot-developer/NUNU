@@ -12,6 +12,7 @@ import {
   creaComandaPendent,
   llegeixExhaurits,
   marcaComandaCaducada,
+  netejaComandesNoPagades,
 } from "./repositori";
 
 vi.mock("./id", async (importOriginal) => {
@@ -164,5 +165,51 @@ describe.skipIf(!url)("repositori de comandes (Postgres local)", () => {
     expect(await llegeixExhaurits(db)).toEqual(new Set());
     await db.insert(ramsExhaurits).values({ productId: "ram-terra" });
     expect(await llegeixExhaurits(db)).toEqual(new Set(["ram-terra"]));
+  });
+  describe("netejaComandesNoPagades", () => {
+    async function envelleix(id: string, dies: number) {
+      await db
+        .update(comandes)
+        .set({ creadaEl: sql`now() - make_interval(days => ${dies})` })
+        .where(eq(comandes.id, id));
+    }
+
+    it("esborra les pendents i caducades velles, amb les seves línies", async () => {
+      const pendent = await creaComandaPendent(db, resum);
+      const caducada = await creaComandaPendent(db, resum);
+      await marcaComandaCaducada(db, caducada);
+      await envelleix(pendent, 31);
+      await envelleix(caducada, 45);
+
+      expect(await netejaComandesNoPagades(db)).toBe(2);
+      expect(await db.select().from(comandes)).toHaveLength(0);
+      expect(await db.select().from(comandaArticles)).toHaveLength(0);
+    });
+
+    it("no toca les comandes recents", async () => {
+      const recent = await creaComandaPendent(db, resum);
+      await envelleix(recent, 29);
+      expect(await netejaComandesNoPagades(db)).toBe(0);
+      expect(await db.select().from(comandes)).toHaveLength(1);
+    });
+
+    it("mai no esborra una comanda pagada, per vella que sigui", async () => {
+      const id = await creaComandaPendent(db, resum);
+      await db
+        .update(comandes)
+        .set({
+          estatPagament: "pagat",
+          pagatEl: new Date(),
+          client: "Marta Puig",
+          correu: "marta@example.com",
+          telefon: "+34600111222",
+          adreca: "Carrer Major, 12",
+        })
+        .where(eq(comandes.id, id));
+      await envelleix(id, 400);
+
+      expect(await netejaComandesNoPagades(db)).toBe(0);
+      expect(await db.select().from(comandes)).toHaveLength(1);
+    });
   });
 });

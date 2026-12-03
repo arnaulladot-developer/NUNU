@@ -6,6 +6,7 @@ import {
   creaComandaPendent,
   llegeixExhaurits,
   marcaComandaCaducada,
+  netejaComandesNoPagades,
 } from "@/lib/comanda/repositori";
 import { baseDeDades } from "@/lib/db";
 import { entornPagaments } from "@/lib/env";
@@ -71,6 +72,16 @@ export async function POST(request: Request): Promise<Response> {
     cos = await request.json();
   } catch {
     return Response.json({ error: "La petició no és un JSON vàlid." }, { status: 400 });
+  }
+
+  // La neteja és de manteniment: si falla, el client no ha de notar-ho.
+  try {
+    await netejaComandesNoPagades(baseDeDades());
+  } catch (error) {
+    console.error(
+      "Checkout: no s'han pogut netejar les comandes antigues.",
+      error instanceof Error ? error.message : String(error),
+    );
   }
 
   const resultat = await iniciaCheckout(cos, {
