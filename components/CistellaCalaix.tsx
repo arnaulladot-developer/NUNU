@@ -1,12 +1,21 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { NavLink } from "@/components/NavLink";
 import { QuantityStepper } from "@/components/QuantityStepper";
 import { ProductImage } from "@/components/ProductImage";
 import { clauArticle, useCart } from "@/context/cart";
 import { useBotiga } from "@/context/botiga";
-import { CONTACTE, getMida, getProducteById } from "@/lib/data";
+import { calculaEnviamentCents } from "@/lib/comanda/enviament";
+import { iniciaPagament } from "@/lib/comanda/pagament-client";
+import { getMida, getProducteById } from "@/lib/data";
+
+const formatEuros = new Intl.NumberFormat("ca-ES", { style: "currency", currency: "EUR" });
+
+function formataEuros(cents: number): string {
+  return formatEuros.format(cents / 100);
+}
 
 /**
  * Calaix lateral de la cistella (ADR-008, arquitectura.md): substitueix la
@@ -16,11 +25,11 @@ import { CONTACTE, getMida, getProducteById } from "@/lib/data";
  * flotant de `SiteHeader.tsx` sense navegar-hi ni perdre la pantalla on
  * l'usuari estava.
  *
- * Demostració purament de client (mateix criteri que Contacte i Seguiment):
- * en confirmar la comanda no hi ha encara pagament ni backend real —
- * pendent de Stripe/Bizum quan es passi a producció (ADR-004,
- * arquitectura.md). El contingut es guarda a `localStorage`
- * (context/cart.tsx) perquè no es perdi en recarregar.
+ * En continuar, envia la cistella a `/api/checkout` i porta el client a
+ * Stripe Checkout (ADR-021, pas 5). La cistella NO es buida aquí: si el
+ * client torna enrere des de Stripe, la troba; es buida a
+ * `/comanda/confirmada`, un cop pagat. El contingut es guarda a
+ * `localStorage` (context/cart.tsx) perquè no es perdi en recarregar.
  */
 export function CistellaCalaix() {
   const {
@@ -28,7 +37,6 @@ export function CistellaCalaix() {
     actualitzarQuantitat,
     actualitzarComentari,
     eliminar,
-    buidar,
     totalArticles,
     totalPreu,
     calaixObert,
@@ -38,7 +46,11 @@ export function CistellaCalaix() {
   // Un ram es pot exhaurir (ADR-014) quan ja és a la cistella d'algú: cal
   // aturar-ho abans de confirmar, no només a la botiga.
   const articlesExhaurits = articles.filter((article) => esExhaurit(article.productId));
-  const [comandaConfirmada, setComandaConfirmada] = useState(false);
+  const [preparantPagament, setPreparantPagament] = useState(false);
+  const [condicionsAcceptades, setCondicionsAcceptades] = useState(false);
+  const [errorPagament, setErrorPagament] = useState<string | null>(null);
+  const importProductesCents = Math.round(totalPreu * 100);
+  const importEnviamentCents = calculaEnviamentCents(importProductesCents);
   const panellRef = useRef<HTMLDivElement | null>(null);
   const tancarBtnRef = useRef<HTMLButtonElement | null>(null);
 
@@ -63,18 +75,33 @@ export function CistellaCalaix() {
     };
   }, [calaixObert, tancarCalaix]);
 
-  function handleFinalitzar() {
-    if (articlesExhaurits.length > 0) return;
-    setComandaConfirmada(true);
-    buidar();
-    if (panellRef.current) panellRef.current.scrollTop = 0;
+  // Si el client torna enrere des de Stripe, el navegador pot restaurar la
+  // pàgina tal com era, amb el botó encara bloquejat: es desbloqueja.
+  useEffect(() => {
+    function handlePageShow(event: PageTransitionEvent) {
+      if (event.persisted) setPreparantPagament(false);
+    }
+    window.addEventListener("pageshow", handlePageShow);
+    return () => window.removeEventListener("pageshow", handlePageShow);
+  }, []);
+
+  async function handleContinuarAlPagament() {
+    if (articlesExhaurits.length > 0 || preparantPagament || !condicionsAcceptades) return;
+    setPreparantPagament(true);
+    setErrorPagament(null);
+    const resultat = await iniciaPagament(articles);
+    if (resultat.ok) {
+      // El botó es queda bloquejat fins que el navegador canvia de pàgina.
+      window.location.assign(resultat.url);
+      return;
+    }
+    setErrorPagament(resultat.missatge);
+    setPreparantPagament(false);
   }
 
   function handleTancar() {
     tancarCalaix();
-    // Deixa preparat un calaix buit la propera vegada que s'obri, en lloc
-    // de mostrar la confirmació de la comanda anterior.
-    window.setTimeout(() => setComandaConfirmada(false), 300);
+    setErrorPagament(null);
   }
 
   return (
@@ -93,7 +120,7 @@ export function CistellaCalaix() {
         ref={panellRef}
       >
         <div className="calaix-capcalera">
-          <h2>{comandaConfirmada ? "Comanda registrada" : "La teva cistella"}</h2>
+          <h2>La teva cistella</h2>
           <button
             type="button"
             className="calaix-tancar"
@@ -106,26 +133,7 @@ export function CistellaCalaix() {
           </button>
         </div>
 
-        {comandaConfirmada ? (
-          <div className="calaix-cos calaix-confirmacio">
-            <p>
-              <strong>Gràcies per la teva comanda.</strong>
-            </p>
-            <p>
-              La Núria la revisa avui mateix i et confirma per correu el
-              termini d&apos;enviament exacte.
-            </p>
-            <p>Qualsevol dubte, escriu-nos per WhatsApp: {CONTACTE.telefon}.</p>
-            <NavLink
-              to="botiga"
-              className="boto boto-principal"
-              onNavigate={handleTancar}
-              tabIndex={calaixObert ? 0 : -1}
-            >
-              Continuar comprant
-            </NavLink>
-          </div>
-        ) : articles.length === 0 ? (
+        {articles.length === 0 ? (
           <div className="calaix-cos calaix-buit">
             <p>Encara no hi has afegit cap ram.</p>
             <NavLink
@@ -183,7 +191,7 @@ export function CistellaCalaix() {
                             }
                           />
                           <span className="calaix-article-preu">
-                            {(mida.preu * article.quantitat).toFixed(2)} €
+                            {formatEuros.format(mida.preu * article.quantitat)}
                           </span>
                         </div>
                         <div className="camp calaix-article-comentari">
@@ -215,33 +223,66 @@ export function CistellaCalaix() {
             <div className="calaix-resum">
               <div className="calaix-resum-linia">
                 <span>{totalArticles === 1 ? "1 article" : `${totalArticles} articles`}</span>
-                <span>{totalPreu.toFixed(2)} €</span>
+                <span>{formataEuros(importProductesCents)}</span>
+              </div>
+              <div className="calaix-resum-linia">
+                <span>Enviament</span>
+                <span>{importEnviamentCents === 0 ? "Gratuït" : formataEuros(importEnviamentCents)}</span>
               </div>
               <div className="calaix-resum-linia calaix-resum-total">
                 <span>Total</span>
-                <span>{totalPreu.toFixed(2)} €</span>
+                <span>{formataEuros(importProductesCents + importEnviamentCents)}</span>
               </div>
               {articlesExhaurits.length > 0 && (
                 <p className="calaix-avis">
                   {articlesExhaurits.length === 1
                     ? "Un dels rams s'ha exhaurit mentre era a la cistella."
                     : "Alguns rams s'han exhaurit mentre eren a la cistella."}{" "}
-                  Treu-lo de la cistella per poder finalitzar la comanda.
+                  Treu-lo de la cistella per poder continuar al pagament.
+                </p>
+              )}
+              {errorPagament !== null && (
+                <p className="calaix-avis" role="alert">
+                  {errorPagament}
                 </p>
               )}
               <p className="calaix-nota">
-                Enviament gratuït a partir de 45 €; per sota, 4,90 €. Es
-                calcula en confirmar la comanda.
+                Enviament gratuït a partir de 45 €; per sota, 4,90 €. Pagaràs en
+                una pàgina segura de Stripe, on també escriuràs l&apos;adreça
+                d&apos;enviament.
               </p>
+              <label className="calaix-acceptacio" htmlFor="calaix-condicions">
+                <input
+                  type="checkbox"
+                  id="calaix-condicions"
+                  checked={condicionsAcceptades}
+                  onChange={(event) => setCondicionsAcceptades(event.target.checked)}
+                  tabIndex={calaixObert ? 0 : -1}
+                />
+                <span>
+                  He llegit i accepto les{" "}
+                  <Link href="/condicions-de-venda" target="_blank" tabIndex={calaixObert ? 0 : -1}>
+                    condicions de venda
+                  </Link>{" "}
+                  i la{" "}
+                  <Link href="/privacitat" target="_blank" tabIndex={calaixObert ? 0 : -1}>
+                    política de privacitat
+                  </Link>
+                  .
+                </span>
+              </label>
               <button
                 type="button"
                 className="boto boto-principal"
                 style={{ width: "100%" }}
-                onClick={handleFinalitzar}
-                disabled={articlesExhaurits.length > 0}
+                onClick={handleContinuarAlPagament}
+                disabled={
+                  articlesExhaurits.length > 0 || preparantPagament || !condicionsAcceptades
+                }
+                aria-busy={preparantPagament}
                 tabIndex={calaixObert ? 0 : -1}
               >
-                Finalitzar comanda
+                {preparantPagament ? "Preparant el pagament…" : "Continuar al pagament"}
               </button>
             </div>
           </>

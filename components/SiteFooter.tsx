@@ -1,6 +1,20 @@
 import Image from "next/image";
+import Link from "next/link";
 import { NavLink } from "@/components/NavLink";
 import { CONTACTE } from "@/lib/data";
+import { PAGINES_LEGALS, TITULAR } from "@/lib/legal";
+
+function EnllacosLegals() {
+  return (
+    <nav className="site-footer-legal-enllacos" aria-label="Informació legal">
+      {PAGINES_LEGALS.map((pagina) => (
+        <Link key={pagina.ruta} href={pagina.ruta}>
+          {pagina.nom}
+        </Link>
+      ))}
+    </nav>
+  );
+}
 
 interface SiteFooterProps {
   /** "inici" fa servir la graella a tres columnes; la resta, la barra simple. */
@@ -46,9 +60,9 @@ export function SiteFooter({ variant = "simple" }: SiteFooterProps) {
         <div className="contenidor site-footer-legal">
           <span>© Nunu Flowers — Núria Roura Ortega</span>
           <span>
-            Núria Roura Ortega · NIF pendent d&apos;alta fiscal · Condicions
-            de venda i dret de desistiment pendents de publicar
+            {TITULAR.nom} · NIF {TITULAR.nif}
           </span>
+          <EnllacosLegals />
         </div>
       </footer>
     );
@@ -60,6 +74,7 @@ export function SiteFooter({ variant = "simple" }: SiteFooterProps) {
       <span>
         {CONTACTE.correu} · {CONTACTE.telefon} · Instagram {CONTACTE.instagram}
       </span>
+      <EnllacosLegals />
     </footer>
   );
 }

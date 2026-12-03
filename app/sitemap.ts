@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
 import { CATEGORIES, OCASIONS, PRODUCTES } from "@/lib/data";
 import { rutaCategoria, rutaOcasio, rutaProducte } from "@/lib/routes";
+import { PAGINES_LEGALS } from "@/lib/legal";
 import { productesDeCategoria } from "@/lib/seo";
 import { urlAbsoluta } from "@/lib/site";
 
@@ -20,6 +21,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     ...OCASIONS.map((o) => rutaOcasio(o.id)),
     "/fires",
     "/contacte",
+    ...PAGINES_LEGALS.map((pagina) => pagina.ruta),
   ];
 
   return rutes.map((ruta) => ({ url: urlAbsoluta(ruta) }));

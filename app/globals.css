@@ -485,6 +485,60 @@ a {
   font-size: 0.78rem;
 }
 
+.site-footer-legal-enllacos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+}
+.site-footer-legal-enllacos a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+/* Pàgines legals: text llarg, amb una amplada de línia còmoda de llegir. */
+.text-legal {
+  max-width: 68ch;
+  padding-bottom: 2rem;
+  color: var(--tinta);
+  line-height: 1.65;
+}
+.text-legal h2 {
+  font-family: var(--font-display);
+  font-weight: 500;
+  font-size: 1.5rem;
+  margin: 2.25rem 0 0.5rem;
+}
+.text-legal p,
+.text-legal ul {
+  margin: 0 0 1rem;
+}
+.text-legal ul {
+  padding-left: 1.25rem;
+}
+.text-legal li + li {
+  margin-top: 0.4rem;
+}
+.text-legal a {
+  color: var(--accent);
+  text-underline-offset: 0.2em;
+}
+
+/* Camp trampa per a robots: fora de pantalla, però no amb display:none, que
+   alguns robots ja salten. */
+.camp-trampa {
+  position: absolute;
+  left: -10000px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+.formulari-error {
+  color: #8a2d2d;
+  font-size: 0.9rem;
+  margin: 0 0 1rem;
+}
+
 /* ---- 1. INICI ---- */
 /* Efecte de portada de Terrer (claude/design-system.md §5.7): el hero queda
    fix amb 'position: sticky' pur -- sense JavaScript ni llibreria -- i el
@@ -1584,6 +1638,25 @@ a {
   font-size: 0.76rem;
   color: var(--pedra);
   margin: 0 0 1rem;
+}
+.calaix-acceptacio {
+  display: flex;
+  gap: 0.6rem;
+  align-items: flex-start;
+  font-size: 0.82rem;
+  line-height: 1.4;
+  color: var(--tinta);
+  margin: 0 0 1rem;
+}
+.calaix-acceptacio input {
+  flex: none;
+  width: 1.15rem;
+  height: 1.15rem;
+  margin: 0.1rem 0 0;
+  accent-color: var(--accent);
+}
+.calaix-acceptacio a {
+  color: var(--accent);
 }
 
 /* ---- 8. PANELL INTERN DE LA PROPIETÀRIA (ADR-014) ---- */
