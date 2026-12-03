@@ -663,15 +663,16 @@ export const FOTOS_FIRES = [
 
 /**
  * Dades de contacte reals de la Núria. El telèfon el va facilitar ella
- * (5/11/2026). El correu i l'Instagram són els d'abans i estan PENDENTS
- * DE CONFIRMAR: el correu era inventat a la maqueta (design-system.md
- * §7.12) i cal saber quin domini propi tindrà de veritat.
+ * (5/11/2026) i el correu és el que va confirmar l'Arnau (2/12/2026) com a
+ * correu públic de la botiga. L'Instagram és l'anterior i està PENDENT DE
+ * CONFIRMAR. Quan hi hagi domini propi, es pot canviar el correu per un amb
+ * aquest domini.
  */
 export const CONTACTE = {
   telefon: "+34 652 02 01 99",
   telefonHref: "tel:+34652020199",
   whatsappHref: "https://wa.me/34652020199",
-  correu: "hola@nunuflowers.com",
+  correu: "nunuflowersboutique@gmail.com",
   instagram: "@nunu__flowers",
   instagramHref: "https://instagram.com/nunu__flowers",
 } as const;
