@@ -58,7 +58,7 @@ export function metadataPagina({
   };
 }
 
-const ENVIAMENT = "Enviament a tota la península en 24-48 h laborables.";
+const ENVIAMENT = "Enviament a tot Espanya.";
 
 export function productesDeCategoria(id: CategoriaId): Producte[] {
   return PRODUCTES.filter((producte) => producte.categoria === id);

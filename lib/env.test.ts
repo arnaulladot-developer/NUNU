@@ -3,6 +3,7 @@ import {
   ErrorEntorn,
   llegeixEntorn,
   llegeixEntornAutenticacio,
+  llegeixEntornCorreu,
   llegeixEntornPagaments,
 } from "./env";
 
@@ -115,5 +116,43 @@ describe("llegeixEntornAutenticacio", () => {
       expect(String(error)).toMatch(/32 caràcters/);
       expect(String(error)).not.toContain(curt);
     }
+  });
+});
+
+describe("llegeixEntornCorreu", () => {
+  it("només cal la clau: remitent i destinatari tenen valor per defecte", () => {
+    const entorn = llegeixEntornCorreu({ RESEND_API_KEY: "re_clau_de_prova" });
+    expect(entorn.CORREU_REMITENT).toBe("Nunu Flowers <onboarding@resend.dev>");
+    expect(entorn.CORREU_DESTINATARI).toBe("nunuflowersboutique@gmail.com");
+  });
+
+  it("deixa canviar el remitent i el destinatari", () => {
+    const entorn = llegeixEntornCorreu({
+      RESEND_API_KEY: "re_clau_de_prova",
+      CORREU_REMITENT: "Nunu Flowers <hola@exemple.com>",
+      CORREU_DESTINATARI: "altra@exemple.com",
+    });
+    expect(entorn.CORREU_REMITENT).toBe("Nunu Flowers <hola@exemple.com>");
+    expect(entorn.CORREU_DESTINATARI).toBe("altra@exemple.com");
+  });
+
+  it("falla sense clau, i el missatge no repeteix cap valor", () => {
+    expect(() => llegeixEntornCorreu({})).toThrow(/RESEND_API_KEY/);
+  });
+
+  it("falla amb una clau que no és de Resend, sense repetir-la", () => {
+    try {
+      llegeixEntornCorreu({ RESEND_API_KEY: "sk_test_secret-que-no-ha-de-sortir" });
+      expect.unreachable();
+    } catch (error) {
+      expect((error as Error).message).toContain("re_");
+      expect((error as Error).message).not.toContain("secret-que-no-ha-de-sortir");
+    }
+  });
+
+  it("falla amb un destinatari que no és un correu", () => {
+    expect(() =>
+      llegeixEntornCorreu({ RESEND_API_KEY: "re_clau_de_prova", CORREU_DESTINATARI: "no-correu" }),
+    ).toThrow(/CORREU_DESTINATARI/);
   });
 });

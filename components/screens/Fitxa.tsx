@@ -52,7 +52,7 @@ export function Fitxa({ producte }: { producte: Producte }) {
           </div>
           <div className="fitxa-info">
             <p className="etiqueta-nota">
-              Fet per encàrrec · S&apos;envia en 2-3 dies laborables
+              Fet per encàrrec
             </p>
             <h1>{producte.nom}</h1>
             <p className="fitxa-preu">{mida.preu} €</p>
@@ -99,9 +99,7 @@ export function Fitxa({ producte }: { producte: Producte }) {
             <div className="fitxa-bloc">
               <h2>Enviament</h2>
               <p style={{ margin: 0, color: "var(--pedra)", fontSize: ".9rem" }}>
-                Península: 24-48h laborables un cop preparat. Balears i
-                Canàries: 3-5 dies. Enviament gratuït a partir de 45 €; per
-                sota, 4,90 €.
+                Enviament gratuït a partir de 45 €; per sota, 4,90 €.
               </p>
             </div>
             {exhaurit && (

@@ -26,10 +26,7 @@ export function Botiga({ categoriaId }: BotigaProps) {
       <div className="contenidor">
         <div className="pagina-cap">
           <h1>{categoria ? categoria.nom : "Flors"}</h1>
-          <p>
-            Enviem a tota la península en 24-48h laborables; Balears i
-            Canàries, 3-5 dies.
-          </p>
+          <p>Enviament gratuït a partir de 45 €; per sota, 4,90 €.</p>
         </div>
 
         {productes.length === 0 ? (

@@ -31,7 +31,7 @@ export default async function Page({ searchParams }: PageProps) {
             <BuidaCistella />
             <div className="pagina-cap">
               <h1>Gràcies per la teva comanda</h1>
-              <p>La Núria la prepara a mà i l&apos;envia en 2-3 dies laborables.</p>
+              <p>La Núria la prepara a mà i te l&apos;envia.</p>
             </div>
             <div className="seguiment-detall">
               <p>

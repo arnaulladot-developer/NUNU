@@ -1,23 +1,45 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { enviaContacteAccio } from "@/app/contacte/actions";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { CONTACTE } from "@/lib/data";
 
 /**
- * Formulari de demostració: sense backend real encara (ADR pendent per a
- * la fase de producció), però amb `preventDefault` perquè enviar-lo no
- * recarregui la pàgina — la maqueta HTML original no ho evitava, i en un
- * desplegament real això buidava l'estat de tota la SPA (bug corregit
- * aquí, vegeu la resposta de la conversió).
+ * Formulari per a encàrrecs a mida. Envia la sol·licitud al correu de la
+ * Núria (`app/contacte/actions.ts`); el client veu el resultat real, mai una
+ * confirmació simulada.
  */
 export function Contacte() {
   const [enviat, setEnviat] = useState(false);
+  const [enviant, setEnviant] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setEnviat(true);
+    if (enviant) return;
+    const formulari = new FormData(event.currentTarget);
+    setEnviant(true);
+    setError(null);
+    try {
+      const resultat = await enviaContacteAccio({
+        tipus: formulari.get("tipus"),
+        data: formulari.get("data-acte"),
+        lloc: formulari.get("lloc"),
+        detalls: formulari.get("detalls"),
+        correu: formulari.get("contacte-email"),
+        web: formulari.get("web"),
+      });
+      if (resultat.ok) setEnviat(true);
+      else setError(resultat.missatge);
+    } catch {
+      setError(
+        "No s'ha pogut enviar el missatge. Comprova la connexió i torna-ho a provar, o escriu-nos per WhatsApp.",
+      );
+    } finally {
+      setEnviant(false);
+    }
   }
 
   return (
@@ -36,11 +58,11 @@ export function Contacte() {
           {enviat ? (
             <div className="seguiment-detall">
               <p>
-                <strong>Sol·licitud registrada.</strong>
+                <strong>Missatge enviat.</strong>
               </p>
               <p>
-                Gràcies! La Núria revisa els encàrrecs cada dia i et respon
-                al correu que ens has deixat en menys de 24 hores laborables.
+                Gràcies! La Núria ha rebut la teva sol·licitud i et respondrà
+                al correu que ens has deixat.
               </p>
               <p>
                 Qualsevol dubte mentrestant, escriu-nos per WhatsApp:{" "}
@@ -90,12 +112,29 @@ export function Contacte() {
                   required
                 />
               </div>
+              <div className="camp-trampa" aria-hidden="true">
+                <label htmlFor="contacte-web">No omplis aquest camp</label>
+                <input
+                  type="text"
+                  id="contacte-web"
+                  name="web"
+                  tabIndex={-1}
+                  autoComplete="off"
+                />
+              </div>
+              {error !== null && (
+                <p className="formulari-error" role="alert">
+                  {error}
+                </p>
+              )}
               <button
                 type="submit"
                 className="boto boto-principal sobre-clar"
                 style={{ border: "1px solid var(--accent)", width: "100%" }}
+                disabled={enviant}
+                aria-busy={enviant}
               >
-                Enviar la petició
+                {enviant ? "Enviant…" : "Enviar la petició"}
               </button>
             </form>
           )}
@@ -123,7 +162,7 @@ export function Contacte() {
             </dl>
             <p className="contacte-nota">
               Botiga exclusivament en línia — sense local físic. Enviem a tot
-              arreu on arribi el transportista.
+              Espanya.
             </p>
           </div>
         </div>

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CONTACTE } from "@/lib/data";
 
 /**
  * Variables d'entorn del servidor, validades amb Zod (ADR-021,
@@ -16,8 +17,7 @@ import { z } from "zod";
  * (`entornServidor`, `entornPagaments`): així, una base de dades sense Stripe
  * configurat no falla fins que algú demana un pagament.
  *
- * Punt d'extensió: les claus de Resend s'afegeixen aquí, en el seu propi
- * conjunt, quan es construeixi el pas que les fa servir.
+ * Les claus de Resend (correu) tenen el seu propi conjunt: `entornCorreu()`.
  */
 
 /**
@@ -81,9 +81,27 @@ const esquemaAutenticacio = z.object({
   SITE_URL: esquemaPagaments.shape.SITE_URL,
 });
 
+/**
+ * Variables del correu (Resend). Sense domini propi, Resend només deixa enviar
+ * des d'`onboarding@resend.dev` i només cap a l'adreça amb què s'ha registrat
+ * el compte de Resend: per això el compte s'ha de crear amb el correu de la
+ * Núria, que és també on arriben els missatges del formulari. Quan hi hagi
+ * domini verificat, només cal canviar `CORREU_REMITENT`.
+ */
+const esquemaCorreu = z.object({
+  RESEND_API_KEY: z
+    .string({ error: "Falta la clau d'API de Resend (re_…)." })
+    .startsWith("re_", { error: "La clau de Resend ha de començar per re_." }),
+  CORREU_REMITENT: z.string().min(3).default("Nunu Flowers <onboarding@resend.dev>"),
+  CORREU_DESTINATARI: z
+    .email({ error: "L'adreça on arriben els missatges del formulari no és vàlida." })
+    .default(CONTACTE.correu),
+});
+
 export type EntornServidor = z.infer<typeof esquemaServidor>;
 export type EntornPagaments = z.infer<typeof esquemaPagaments>;
 export type EntornAutenticacio = z.infer<typeof esquemaAutenticacio>;
+export type EntornCorreu = z.infer<typeof esquemaCorreu>;
 
 export class ErrorEntorn extends Error {
   constructor(missatge: string) {
@@ -119,9 +137,14 @@ export function llegeixEntornAutenticacio(font: Font): EntornAutenticacio {
   return valida(esquemaAutenticacio, font);
 }
 
+export function llegeixEntornCorreu(font: Font): EntornCorreu {
+  return valida(esquemaCorreu, font);
+}
+
 let memoitzat: EntornServidor | undefined;
 let memoitzatPagaments: EntornPagaments | undefined;
 let memoitzatAutenticacio: EntornAutenticacio | undefined;
+let memoitzatCorreu: EntornCorreu | undefined;
 
 export function entornServidor(): EntornServidor {
   memoitzat ??= llegeixEntorn(process.env);
@@ -136,4 +159,9 @@ export function entornPagaments(): EntornPagaments {
 export function entornAutenticacio(): EntornAutenticacio {
   memoitzatAutenticacio ??= llegeixEntornAutenticacio(process.env);
   return memoitzatAutenticacio;
+}
+
+export function entornCorreu(): EntornCorreu {
+  memoitzatCorreu ??= llegeixEntornCorreu(process.env);
+  return memoitzatCorreu;
 }
