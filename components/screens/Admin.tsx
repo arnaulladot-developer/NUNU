@@ -3,9 +3,11 @@
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useOptimistic, useState, useTransition } from "react";
+import { Sollicituds } from "@/components/admin/Sollicituds";
 import { ProductImage } from "@/components/ProductImage";
 import { canviaEstatAccio, estableixExhauritAccio, sortirAccio } from "@/app/admin/actions";
 import type { ComandaAdmin } from "@/lib/comanda/admin";
+import type { SollicitudAdmin } from "@/lib/contacte/repositori";
 import { ESTATS_COMANDA, PRODUCTES, preuDesDe, type EstatComanda } from "@/lib/data";
 
 /** Només els estats que compten com a feina pendent per a la propietària. */
@@ -33,6 +35,8 @@ interface AdminProps {
   comandes: ComandaAdmin[];
   /** Identificadors dels productes exhaurits. */
   exhaurits: string[];
+  /** Missatges del formulari de contacte, les noves primer. */
+  sollicituds: SollicitudAdmin[];
 }
 
 /**
@@ -42,7 +46,7 @@ interface AdminProps {
  * la sessió i cada acció la torna a comprovar. El canvi es veu a l'instant i
  * es desfà sol si el servidor el rebutja.
  */
-export function Admin({ comandes, exhaurits }: AdminProps) {
+export function Admin({ comandes, exhaurits, sollicituds }: AdminProps) {
   const router = useRouter();
   const [, iniciaTransicio] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -66,6 +70,7 @@ export function Admin({ comandes, exhaurits }: AdminProps) {
     ESTATS_PENDENTS.includes(comanda.estat),
   ).length;
   const enviades = comandesVistes.filter((comanda) => comanda.estat === "Enviat").length;
+  const sollicitudsNoves = sollicituds.filter((sollicitud) => sollicitud.estat === "nova").length;
 
   function resol(resultat: { ok: boolean; missatge?: string }) {
     if (resultat.ok) {
@@ -145,6 +150,10 @@ export function Admin({ comandes, exhaurits }: AdminProps) {
           <div className="admin-xifra">
             <span className="admin-xifra-valor">{enviades}</span>
             <span className="admin-xifra-etiqueta">En camí</span>
+          </div>
+          <div className="admin-xifra">
+            <span className="admin-xifra-valor">{sollicitudsNoves}</span>
+            <span className="admin-xifra-etiqueta">Sol·licituds noves</span>
           </div>
           <div className="admin-xifra">
             <span className="admin-xifra-valor">{exhauritsVistos.length}</span>
@@ -239,6 +248,8 @@ export function Admin({ comandes, exhaurits }: AdminProps) {
             </div>
           )}
         </section>
+
+        <Sollicituds sollicituds={sollicituds} alResultat={resol} />
 
         <section className="admin-seccio">
           <div className="admin-seccio-cap">

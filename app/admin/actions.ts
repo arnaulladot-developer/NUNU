@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { auth } from "@/lib/auth";
 import { ErrorNoAutoritzat, requereixSessio } from "@/lib/auth/sessio";
 import { executaCanviEstat, executaExhaurit, type ResultatAccio } from "@/lib/comanda/accions-admin";
+import { executaEsborraSollicitud, executaEstatSollicitud } from "@/lib/contacte/accions-admin";
 import { baseDeDades } from "@/lib/db";
 import { headers } from "next/headers";
 
@@ -49,6 +50,14 @@ export async function estableixExhauritAccio(
   exhaurit: boolean,
 ): Promise<ResultatAccio> {
   return ambSessio(() => executaExhaurit(baseDeDades(), { productId, exhaurit }));
+}
+
+export async function canviaEstatSollicitudAccio(id: number, estat: string): Promise<ResultatAccio> {
+  return ambSessio(() => executaEstatSollicitud(baseDeDades(), { id, estat }));
+}
+
+export async function esborraSollicitudAccio(id: number): Promise<ResultatAccio> {
+  return ambSessio(() => executaEsborraSollicitud(baseDeDades(), { id }));
 }
 
 export async function sortirAccio(): Promise<void> {

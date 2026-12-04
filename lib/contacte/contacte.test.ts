@@ -17,7 +17,8 @@ const entradaValida = {
 function dependencies(canvis: Partial<DependenciesContacte> = {}) {
   return {
     permet: vi.fn(async () => ({ permesa: true })),
-    envia: vi.fn(async () => {}),
+    desa: vi.fn(async () => {}),
+    avisa: vi.fn(async () => {}),
     ...canvis,
   };
 }
@@ -53,13 +54,47 @@ describe("componMissatge", () => {
 });
 
 describe("processaContacte", () => {
-  it("envia el missatge quan l'entrada és vàlida, amb el correu net d'espais", async () => {
+  it("desa la sol·licitud i avisa per correu quan l'entrada és vàlida, amb el correu net d'espais", async () => {
     const dep = dependencies();
     expect(await processaContacte(entradaValida, dep)).toEqual({ ok: true });
-    expect(dep.envia).toHaveBeenCalledOnce();
-    expect(dep.envia).toHaveBeenCalledWith(
+    expect(dep.desa).toHaveBeenCalledOnce();
+    expect(dep.desa).toHaveBeenCalledWith(
+      expect.objectContaining({ correu: "marta@example.com", tipus: "Casament" }),
+    );
+    expect(dep.avisa).toHaveBeenCalledOnce();
+    expect(dep.avisa).toHaveBeenCalledWith(
       expect.objectContaining({ respondreA: "marta@example.com" }),
     );
+  });
+
+  it("desa abans d'avisar", async () => {
+    const ordre: string[] = [];
+    const dep = dependencies({
+      desa: vi.fn(async () => {
+        ordre.push("desa");
+      }),
+      avisa: vi.fn(async () => {
+        ordre.push("avisa");
+      }),
+    });
+    await processaContacte(entradaValida, dep);
+    expect(ordre).toEqual(["desa", "avisa"]);
+  });
+
+  it("sense avís per correu configurat, desa i diu que ha anat bé", async () => {
+    const dep = dependencies({ avisa: undefined });
+    expect(await processaContacte(entradaValida, dep)).toEqual({ ok: true });
+    expect(dep.desa).toHaveBeenCalledOnce();
+  });
+
+  it("si falla l'avís per correu, la sol·licitud ja és desada i el client veu que ha anat bé", async () => {
+    const dep = dependencies({
+      avisa: vi.fn(async () => {
+        throw new Error("Resend ha respost 403 (validation_error).");
+      }),
+    });
+    expect(await processaContacte(entradaValida, dep)).toEqual({ ok: true });
+    expect(dep.desa).toHaveBeenCalledOnce();
   });
 
   it("accepta les dades opcionals buides", async () => {
@@ -79,47 +114,51 @@ describe("processaContacte", () => {
     ["uns detalls massa llargs", { ...entradaValida, detalls: "a".repeat(2_001) }, "massa llarg"],
     ["una entrada que no és un objecte", "text", ""],
     ["una entrada nul·la", null, ""],
-  ])("rebutja %s sense tocar el límit ni enviar res", async (_nom, entrada, fragment) => {
+  ])("rebutja %s sense tocar el límit ni desar res", async (_nom, entrada, fragment) => {
     const dep = dependencies();
     const r = await processaContacte(entrada, dep);
     expect(r).toMatchObject({ ok: false, motiu: "no-valid" });
     if (!r.ok) expect(r.missatge).toContain(fragment);
     expect(dep.permet).not.toHaveBeenCalled();
-    expect(dep.envia).not.toHaveBeenCalled();
+    expect(dep.desa).not.toHaveBeenCalled();
+    expect(dep.avisa).not.toHaveBeenCalled();
   });
 
-  it("si un robot omple el camp amagat, diu que ha anat bé i no envia res", async () => {
+  it("si un robot omple el camp amagat, diu que ha anat bé i no desa res", async () => {
     const dep = dependencies();
     expect(await processaContacte({ ...entradaValida, web: "http://spam.example" }, dep)).toEqual({ ok: true });
     expect(dep.permet).not.toHaveBeenCalled();
-    expect(dep.envia).not.toHaveBeenCalled();
+    expect(dep.desa).not.toHaveBeenCalled();
+    expect(dep.avisa).not.toHaveBeenCalled();
   });
 
-  it("no envia res quan el visitant ha passat el límit", async () => {
+  it("no desa res quan el visitant ha passat el límit", async () => {
     const dep = dependencies({ permet: vi.fn(async () => ({ permesa: false })) });
     expect(await processaContacte(entradaValida, dep)).toMatchObject({ ok: false, motiu: "massa-intents" });
-    expect(dep.envia).not.toHaveBeenCalled();
+    expect(dep.desa).not.toHaveBeenCalled();
+    expect(dep.avisa).not.toHaveBeenCalled();
   });
 
-  it("si falla l'enviament, dona un missatge amb sortida alternativa i no filtra el detall", async () => {
+  it("si no es pot desar, diu que no s'ha enviat, no avisa i no filtra el detall", async () => {
     const dep = dependencies({
-      envia: vi.fn(async () => {
-        throw new Error("Resend ha respost 403 (validation_error).");
+      desa: vi.fn(async () => {
+        throw new Error("connexió a postgres://usuari:secret@host refusada");
       }),
     });
     const r = await processaContacte(entradaValida, dep);
     expect(r).toMatchObject({ ok: false, motiu: "error" });
-    expect(JSON.stringify(r)).not.toContain("Resend");
+    expect(JSON.stringify(r)).not.toContain("secret");
     expect(JSON.stringify(r)).toContain("WhatsApp");
+    expect(dep.avisa).not.toHaveBeenCalled();
   });
 
-  it("si falla el límit, no envia res", async () => {
+  it("si falla el límit, no desa res", async () => {
     const dep = dependencies({
       permet: vi.fn(async () => {
         throw new Error("la base de dades no respon");
       }),
     });
     expect(await processaContacte(entradaValida, dep)).toMatchObject({ ok: false, motiu: "error" });
-    expect(dep.envia).not.toHaveBeenCalled();
+    expect(dep.desa).not.toHaveBeenCalled();
   });
 });

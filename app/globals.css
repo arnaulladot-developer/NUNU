@@ -1730,7 +1730,7 @@ a {
 
 .admin-resum {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
   gap: 1rem;
   margin-bottom: 3rem;
 }
@@ -1846,6 +1846,27 @@ a {
   color: var(--pedra);
   border-color: var(--pedra);
   text-decoration: line-through;
+}
+
+.admin-estat--nova {
+  background: var(--accent);
+  color: var(--paper);
+}
+.admin-estat--gestionada {
+  background: transparent;
+  color: var(--pedra);
+  border-color: var(--pedra);
+}
+.admin-sollicitud-correu {
+  overflow-wrap: anywhere;
+}
+/* Els salts de línia que escriu el client es respecten; el text llarg no desborda. */
+.admin-sollicitud-detalls {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.admin-sollicitud-accions {
+  flex-wrap: wrap;
 }
 
 .admin-comanda-cos {

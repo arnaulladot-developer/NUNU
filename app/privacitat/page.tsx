@@ -27,8 +27,9 @@ export default function Page() {
         <li>
           <strong>Per respondre els teus missatges i encàrrecs a mida</strong> (formulari de
           contacte, correu o WhatsApp): el teu correu o telèfon i el que ens expliques, com el
-          tipus d’acte, la data i el lloc. Base legal: les
-          teves mesures precontractuals o el teu consentiment, segons el cas.
+          tipus d’acte, la data i el lloc. Els missatges del formulari es desen al panell privat
+          de la Núria, on els llegeix i els respon. Base legal: les teves mesures
+          precontractuals o el teu consentiment, segons el cas.
         </li>
         <li>
           <strong>Per complir les obligacions fiscals i comptables:</strong> les dades de les
@@ -49,8 +50,8 @@ export default function Page() {
       <ul>
         <li>L’empresa de transport que lliura la comanda.</li>
         <li>
-          El proveïdor de correu (Resend), que fa arribar a la Núria els missatges del formulari
-          de contacte.
+          El proveïdor de correu (Resend), que avisa la Núria per correu quan arriba un missatge
+          del formulari de contacte.
         </li>
         <li>
           Stripe, que cobra el pagament. Nosaltres no veiem ni guardem el número de la targeta.
@@ -71,7 +72,7 @@ export default function Page() {
       <p>
         Les dades de la comanda i de la factura, el temps que exigeixin les obligacions fiscals
         i mercantils. Els missatges sense comanda, fins que s’hagi resolt la teva consulta i,
-        com a molt, un any.
+        com a molt, un any: passat aquest temps s’esborren sols.
       </p>
 
       <h2>Quins drets tens</h2>

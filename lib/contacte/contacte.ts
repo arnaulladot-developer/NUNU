@@ -2,9 +2,9 @@ import { z } from "zod";
 
 /**
  * Formulari de contacte per a encàrrecs a mida: valida el que arriba del
- * navegador, compon el correu per a la Núria i orquestra l'enviament. Rep el
- * límit i l'enviament per paràmetre, com `seguiment.ts`, per poder-lo provar
- * sense base de dades ni xarxa.
+ * navegador, el desa i, si hi ha correu configurat, n'avisa la Núria. Rep el
+ * límit, el desat i l'avís per paràmetre, com `seguiment.ts`, per poder-lo
+ * provar sense base de dades ni xarxa.
  */
 
 export const TIPUS_ACTE = ["Casament", "Esdeveniment d'empresa", "Decoració", "Altres"] as const;
@@ -37,7 +37,7 @@ export interface MissatgeContacte {
 
 export function componMissatge(dades: DadesContacte): MissatgeContacte {
   const linies = [
-    "Nova sol·licitud des de la web de Nunu Flowers.",
+    "Nova sol·licitud des de la web de Nunu Flowers. També la tens al panell, a «Sol·licituds».",
     "",
     `Tipus d'acte: ${dades.tipus}`,
     `Data prevista: ${dades.data || "no l'ha indicada"}`,
@@ -56,7 +56,7 @@ export function componMissatge(dades: DadesContacte): MissatgeContacte {
   };
 }
 
-export type MotiuErrorContacte = "no-valid" | "massa-intents" | "no-disponible" | "error";
+export type MotiuErrorContacte = "no-valid" | "massa-intents" | "error";
 
 export type ResultatContacte =
   | { ok: true }
@@ -64,8 +64,6 @@ export type ResultatContacte =
 
 const MISSATGES: Record<Exclude<MotiuErrorContacte, "no-valid">, string> = {
   "massa-intents": "Has enviat massa missatges. Espera una estona i torna-ho a provar.",
-  "no-disponible":
-    "Ara mateix no podem enviar el missatge. Escriu-nos per WhatsApp o per correu i et responem.",
   error:
     "No s'ha pogut enviar el missatge. Torna-ho a provar d'aquí a una estona o escriu-nos per WhatsApp.",
 };
@@ -73,17 +71,23 @@ const MISSATGES: Record<Exclude<MotiuErrorContacte, "no-valid">, string> = {
 export interface DependenciesContacte {
   /** Diu si aquest visitant encara pot enviar. */
   permet: () => Promise<{ permesa: boolean }>;
-  envia: (missatge: MissatgeContacte) => Promise<void>;
+  /** Desa la sol·licitud. Si falla, el client ho veu: no s'ha rebut res. */
+  desa: (dades: DadesContacte) => Promise<void>;
+  /**
+   * Avisa la Núria per correu. És opcional i secundari: la sol·licitud ja és
+   * desada i visible al panell, així que si falla només es registra.
+   */
+  avisa?: (missatge: MissatgeContacte) => Promise<void>;
 }
 
 /**
- * Valida, aplica el límit i envia. Mai retorna detalls interns: si alguna cosa
- * falla, ho registra (sense el contingut del missatge) i diu un missatge
- * genèric amb una sortida alternativa.
+ * Valida, aplica el límit, desa i avisa. Mai retorna detalls interns: si
+ * alguna cosa falla, ho registra (sense el contingut del missatge) i diu un
+ * missatge genèric amb una sortida alternativa.
  */
 export async function processaContacte(
   entrada: unknown,
-  { permet, envia }: DependenciesContacte,
+  { permet, desa, avisa }: DependenciesContacte,
 ): Promise<ResultatContacte> {
   const analitzada = esquemaContacte.safeParse(entrada);
   if (!analitzada.success) {
@@ -102,15 +106,22 @@ export async function processaContacte(
     if (!(await permet()).permesa) {
       return { ok: false, motiu: "massa-intents", missatge: MISSATGES["massa-intents"] };
     }
-    await envia(componMissatge(analitzada.data));
-    return { ok: true };
+    await desa(analitzada.data);
   } catch (excepcio) {
     console.error(
-      "Contacte: no s'ha pogut enviar el missatge.",
+      "Contacte: no s'ha pogut desar la sol·licitud.",
       excepcio instanceof Error ? excepcio.message : String(excepcio),
     );
     return { ok: false, motiu: "error", missatge: MISSATGES.error };
   }
-}
 
-export const MISSATGE_NO_DISPONIBLE = MISSATGES["no-disponible"];
+  try {
+    await avisa?.(componMissatge(analitzada.data));
+  } catch (excepcio) {
+    console.error(
+      "Contacte: la sol·licitud és desada però no s'ha pogut avisar per correu.",
+      excepcio instanceof Error ? excepcio.message : String(excepcio),
+    );
+  }
+  return { ok: true };
+}

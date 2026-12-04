@@ -16,7 +16,7 @@ export const TITULAR = {
 } as const;
 
 /** Mateix criteri per a les tres pàgines: data de l'última revisió del text. */
-export const ACTUALITZAT_EL = "3 de desembre de 2026";
+export const ACTUALITZAT_EL = "4 de desembre de 2026";
 
 export const PAGINES_LEGALS = [
   { ruta: "/avis-legal", nom: "Avís legal" },

@@ -1,6 +1,7 @@
 import { relations, sql } from "drizzle-orm";
 import {
   check,
+  date,
   index,
   integer,
   pgEnum,
@@ -163,6 +164,35 @@ export const limitPeticions = pgTable(
   },
   (taula) => [index("limit_peticions_finestra_idx").on(taula.finestraInici)],
 );
+
+export const ESTATS_SOLLICITUD = ["nova", "gestionada"] as const;
+
+export type EstatSollicitud = (typeof ESTATS_SOLLICITUD)[number];
+
+export const estatSollicitudEnum = pgEnum("estat_sollicitud", ESTATS_SOLLICITUD);
+
+/**
+ * Sol·licituds del formulari de contacte (encàrrecs a mida). Es desen abans
+ * d'intentar cap correu: si Resend falla o no està configurat, la sol·licitud
+ * no es perd i la Núria la veu al panell. Duen dades personals (el correu i el
+ * que explica el client), així que el panell permet esborrar-les.
+ */
+export const sollicitudsContacte = pgTable(
+  "sollicituds_contacte",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    creadaEl: timestamp("creada_el", ambZona).notNull().defaultNow(),
+    estat: estatSollicitudEnum("estat").notNull().default("nova"),
+    tipus: text("tipus").notNull(),
+    dataActe: date("data_acte"),
+    lloc: text("lloc").notNull().default(""),
+    detalls: text("detalls").notNull().default(""),
+    correu: text("correu").notNull(),
+  },
+  (taula) => [index("sollicituds_estat_creada_idx").on(taula.estat, taula.creadaEl)],
+);
+
+export type SollicitudFila = typeof sollicitudsContacte.$inferSelect;
 
 export const comandesRelacions = relations(comandes, ({ many }) => ({
   articles: many(comandaArticles),

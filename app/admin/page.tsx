@@ -3,6 +3,7 @@ import { Admin } from "@/components/screens/Admin";
 import { sessioActual } from "@/lib/auth/sessio";
 import { llistaComandesPagades } from "@/lib/comanda/admin";
 import { llegeixExhaurits } from "@/lib/comanda/repositori";
+import { llistaSollicituds, netejaSollicitudsAntigues } from "@/lib/contacte/repositori";
 import { baseDeDades } from "@/lib/db";
 import { metadataPrivada } from "@/lib/seo";
 
@@ -17,9 +18,17 @@ export default async function Page() {
   if (!(await sessioActual())) redirect("/admin/entrada");
 
   const db = baseDeDades();
-  const [comandes, exhaurits] = await Promise.all([
+  // De manteniment: si falla, el panell s'ha de poder obrir igualment.
+  await netejaSollicitudsAntigues(db).catch((error: unknown) => {
+    console.error(
+      "Panell: no s'han pogut esborrar les sol·licituds antigues.",
+      error instanceof Error ? error.message : String(error),
+    );
+  });
+  const [comandes, exhaurits, sollicituds] = await Promise.all([
     llistaComandesPagades(db),
     llegeixExhaurits(db),
+    llistaSollicituds(db),
   ]);
-  return <Admin comandes={comandes} exhaurits={[...exhaurits]} />;
+  return <Admin comandes={comandes} exhaurits={[...exhaurits]} sollicituds={sollicituds} />;
 }
