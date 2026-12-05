@@ -4,12 +4,13 @@ Botiga en línia de Nunu Flowers (rams i centres de flor seca, preservada i
 fresca, productes de Nadal i encàrrecs per a casaments i esdeveniments), feta
 amb Next.js 16 (App Router), TypeScript estricte i CSS propi.
 
-**Estat.** El contingut (catàleg, mides i preus, textos d'Ocasions, Fires i
-fotografies) és el real de la Núria (document del 10/11/2026). Encara **no és
-una botiga operativa**: no hi ha pagament, ni base de dades, ni comandes reals
-(els formularis de Contacte i Seguiment són demostracions de client i la
-cistella es guarda a `localStorage`). L'estat detallat i les decisions són a
-`arquitectura.md` i `brief.md` del projecte de Claude «PAGINES WEB».
+**Estat.** El catàleg (mides, preus, textos d'Ocasions, Fires i fotografies) és
+el real de la Núria. La botiga és operativa en **mode de proves**: cistella,
+pagament amb Stripe Checkout (targeta i Bizum), comandes a PostgreSQL (Neon),
+seguiment de comanda i un panell privat per a la Núria (comandes, estoc i
+sol·licituds del formulari de contacte). Les decisions i el seu motiu són a
+`arquitectura.md` i a `nunu-estat-2026-12-04.md` del projecte de Claude
+«PAGINES WEB».
 
 ## Instal·lació
 
@@ -60,12 +61,23 @@ Cada pantalla té la seva URL real, generada estàticament (ADR-020):
 
 ### Variables d'entorn
 
-| Variable | Per a què | Per defecte |
-|---|---|---|
-| `INDEXABLE` | `true` permet que els cercadors indexin el lloc. Qualsevol altre valor (o cap) el deixa `noindex` i amb `Disallow: /` a `robots.txt`. | no definida (no indexable) |
-| `SITE_URL` | Adreça pública sense barra final (canòniques, sitemap, Open Graph). | `https://nunu-flowers-web.vercel.app` |
+El model és a `.env.example`. Es posen a `.env.local` en local i al panell de
+Netlify en producció. Mai no es pugen a GitHub.
 
-Es llegeixen en temps de build: després de canviar-les cal tornar a desplegar.
+| Variable | Per a què | Obligatòria |
+|---|---|---|
+| `DATABASE_URL` | Neon, adreça agrupada (amb `-pooler`); la fa servir l'aplicació. | Sí |
+| `DATABASE_URL_UNPOOLED` | Neon, adreça directa; només per a `npm run db:migrate` i `npm run propietaria` (en local). | Només en local |
+| `BETTER_AUTH_SECRET` | Secret de les sessions del panell i de les empremtes del límit de peticions. | Sí |
+| `STRIPE_SECRET_KEY` | Clau secreta de Stripe (`sk_test_…` en proves, `sk_live_…` en real). | Sí |
+| `STRIPE_WEBHOOK_SECRET` | `whsec_…` del webhook de Stripe de l'entorn corresponent. | Sí |
+| `SITE_URL` | Adreça pública sense barra final (canòniques, sitemap, Open Graph i comprovació d'origen del pagament). Per defecte `https://nunuflowers.com`. | Sí a producció |
+| `INDEXABLE` | `true` permet que els cercadors indexin el lloc. Qualsevol altre valor (o cap) el deixa `noindex` i amb `Disallow: /` a `robots.txt`. | No (per defecte, no indexable) |
+| `NODE_VERSION` | Versió de Node que fa servir Netlify (`22`). | A Netlify |
+| `RESEND_API_KEY`, `CORREU_REMITENT`, `CORREU_DESTINATARI` | Avís opcional per correu quan arriba una sol·licitud de contacte. | No |
+
+`SITE_URL` i `INDEXABLE` es llegeixen en temps de build: després de canviar-les
+cal tornar a desplegar.
 
 ## Estructura
 
@@ -99,29 +111,38 @@ lib/
 public/assets/          Fotografies (`catalog/`, `client/`), logotip i icones
 ```
 
-## Desplegament a Vercel
+## Desplegament a Netlify
 
-```bash
-npx vercel          # desplegament de prova
-npx vercel --prod   # desplegament de producció
-```
+El lloc és al compte de Netlify de la Núria i es construeix des de la branca
+`main` de GitHub: cada push publica un desplegament de producció (**15 crèdits**
+al pla gratuït, que té un límit dur de 300 al mes). Netlify detecta Next.js i
+aplica el seu runtime sol; no cal `netlify.toml`. Les previsualitzacions de
+pull request no gasten crèdits.
 
-Cal haver fet `vercel login` (o exportar `VERCEL_TOKEN`) amb el compte on
-s'ha de publicar.
+- Build: `npm run build`. Directori de publicació: `.next`.
+- Els projectes nous de Netlify són **privats** per defecte (protegits amb el
+  login de Netlify): cal fer **Make public** o el webhook de Stripe no arriba.
+- La regió de les funcions només es pot triar als plans Pro i Enterprise. Amb
+  els altres, les funcions s'executen als EUA; el catàleg és estàtic i només les
+  rutes que usen la base de dades (pagament, webhook, seguiment, contacte,
+  panell) en noten la distància amb Neon (Frankfurt).
+- Les migracions no s'executen al build: `npm run db:migrate` des del PC
+  **abans** de pujar el codi que en depèn.
 
-### Llançament
+### Llançament (domini propi)
 
-1. Domini propi apuntant a Vercel.
-2. A Vercel: `SITE_URL=https://<domini>` i `INDEXABLE=true`; tornar a desplegar.
-3. Comprovar `https://<domini>/robots.txt` i que una fitxa mostra
+1. Domini comprat a Cloudflare a nom de la Núria i afegit a Netlify.
+2. A Netlify: `SITE_URL=https://<domini>` i `INDEXABLE=true`; tornar a desplegar.
+3. A Stripe: webhook nou a `https://<domini>/api/stripe/webhook` amb els quatre
+   esdeveniments i el `whsec_…` nou a `STRIPE_WEBHOOK_SECRET`; claus reals quan
+   es passi a cobrar.
+4. Comprovar `https://<domini>/robots.txt` i que una fitxa mostra
    `<meta name="robots" content="index, follow">`.
-4. Enviar `https://<domini>/sitemap.xml` a Google Search Console.
+5. Enviar `https://<domini>/sitemap.xml` a Google Search Console.
 
 ## Pendent abans de la versió pública
 
-- Productes que falten (la Núria els afegirà quan arribi el material).
-- Textos legals: política de privacitat, condicions de venda i dret de
-  desistiment; NIF.
-- Pagament: decisió pendent (efectiu + Bizum o passarel·la); ADR-004.
-- Correu i Instagram reals (`CONTACTE` a `lib/data.ts` encara no estan confirmats).
 - Domini propi i `INDEXABLE=true` (vegeu Llançament).
+- Stripe en mode real i aprovació de Bizum.
+- Preu i termini d'enviament per a Balears i Canàries (`lib/comanda/enviament.ts`).
+- Confirmar l'Instagram de la botiga (`CONTACTE` a `lib/data.ts`).

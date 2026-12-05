@@ -45,7 +45,7 @@ export function Contacte() {
   return (
     <section>
       <SiteHeader />
-      <div className="contenidor">
+      <main id="contingut" className="contenidor">
         <div className="pagina-cap">
           <h1>Explica&apos;ns el teu projecte</h1>
           <p>
@@ -166,7 +166,7 @@ export function Contacte() {
             </p>
           </div>
         </div>
-      </div>
+      </main>
       <SiteFooter />
     </section>
   );

@@ -560,14 +560,13 @@ export interface Fira {
   horari: string;
 }
 
-export const FIRES: Fira[] = [
-  {
-    id: "nadal-olot",
-    nom: "Fira de Nadal d'Olot",
-    dates: "5, 6 i 7 de desembre de 2026",
-    horari: "De 10:00 a 20:00 h",
-  },
-];
+/**
+ * Buida mentre no hi hagi dates confirmades: la pàgina Fires ja té un estat
+ * buit que remet a Instagram. La Fira de Nadal d'Olot (5-7 de desembre de
+ * 2026) es va treure en acabar-se; per afegir-ne una de nova, un objecte nou
+ * amb `id`, `nom`, `dates` i `horari`.
+ */
+export const FIRES: Fira[] = [];
 
 /** Dues fotos de la Núria a una parada de fira (no són d'una fira concreta). */
 export const FOTOS_FIRES = [

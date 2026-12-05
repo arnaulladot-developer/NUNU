@@ -12,7 +12,7 @@ export default function NotFound() {
   return (
     <section>
       <SiteHeader />
-      <div className="contenidor">
+      <main id="contingut" className="contenidor">
         <div className="estat-buit">
           <h1>No trobem aquesta pàgina</h1>
           <p>L&apos;adreça pot estar mal escrita o la pàgina ja no existeix.</p>
@@ -20,7 +20,7 @@ export default function NotFound() {
             Anar a la botiga
           </NavLink>
         </div>
-      </div>
+      </main>
       <SiteFooter />
     </section>
   );

@@ -13,7 +13,7 @@ export function LegalPagina({ titol, children }: LegalPaginaProps) {
   return (
     <section>
       <SiteHeader />
-      <div className="contenidor">
+      <main id="contingut" className="contenidor">
         <article className="text-legal">
           <header className="pagina-cap">
             <h1>{titol}</h1>
@@ -21,7 +21,7 @@ export function LegalPagina({ titol, children }: LegalPaginaProps) {
           </header>
           {children}
         </article>
-      </div>
+      </main>
       <SiteFooter />
     </section>
   );

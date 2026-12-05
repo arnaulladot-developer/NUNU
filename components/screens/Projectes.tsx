@@ -76,7 +76,7 @@ export function Projectes({ ocasioId }: ProjectesProps) {
   return (
     <section>
       <SiteHeader />
-      <div className="contenidor">
+      <main id="contingut" className="contenidor">
         {seccions.length > 1 && (
           <div className="pagina-cap">
             <h1>Casaments i esdeveniments</h1>
@@ -90,7 +90,7 @@ export function Projectes({ ocasioId }: ProjectesProps) {
             titolPrincipal={seccions.length === 1}
           />
         ))}
-      </div>
+      </main>
       <SiteFooter />
     </section>
   );

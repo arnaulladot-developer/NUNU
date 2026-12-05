@@ -23,7 +23,7 @@ export function Botiga({ categoriaId }: BotigaProps) {
   return (
     <section>
       <SiteHeader />
-      <div className="contenidor">
+      <main id="contingut" className="contenidor">
         <div className="pagina-cap">
           <h1>{categoria ? categoria.nom : "Flors"}</h1>
           <p>Enviament gratuït a partir de 45 €; per sota, 4,90 €.</p>
@@ -47,7 +47,7 @@ export function Botiga({ categoriaId }: BotigaProps) {
             ))}
           </div>
         )}
-      </div>
+      </main>
       <SiteFooter />
     </section>
   );

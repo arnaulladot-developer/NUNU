@@ -188,6 +188,9 @@ export function SiteHeader() {
 
   return (
     <header className={`site-header${menuObert ? " menu-obert" : ""}`}>
+      <a className="salta-contingut" href="#contingut">
+        Salta al contingut
+      </a>
       <div className="capcalera-fila">
         <button
           type="button"

@@ -1036,30 +1036,37 @@ a {
     background: color-mix(in srgb, var(--paper) 55%, transparent);
   }
 }
+/* El botó fa 24 px (WCAG 2.2, 2.5.8) i el punt visible és el ::before de 8 px. */
 .carrusel-punts {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: 0.85rem;
+  bottom: 0.4rem;
   z-index: 2;
   display: flex;
   justify-content: center;
-  gap: 0.4rem;
 }
 .carrusel-punts button {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
+  position: relative;
+  width: 24px;
+  height: 24px;
   border: none;
   padding: 0;
   cursor: pointer;
+  background: none;
+}
+.carrusel-punts button::before {
+  content: "";
+  position: absolute;
+  inset: 8px;
+  border-radius: 50%;
   background: color-mix(in srgb, var(--paper) 65%, transparent);
   box-shadow: 0 0 0 1px rgba(47, 63, 62, 0.15);
   transition:
     background-color 150ms ease-out,
     transform 150ms ease-out;
 }
-.carrusel-punts button.actiu {
+.carrusel-punts button.actiu::before {
   background: var(--paper);
   transform: scale(1.3);
 }
@@ -2287,4 +2294,21 @@ a {
 }
 figure.projecte-item {
   margin: 0;
+}
+
+/* Enllaç per saltar la capçalera: invisible fins que rep el focus del teclat. */
+.salta-contingut {
+  position: absolute;
+  left: 1rem;
+  top: 0;
+  z-index: 100;
+  padding: 0.6rem 1rem;
+  background: var(--paper);
+  color: var(--accent);
+  border: 2px solid var(--accent);
+  border-radius: 4px;
+  transform: translateY(-200%);
+}
+.salta-contingut:focus {
+  transform: translateY(0.5rem);
 }

@@ -32,7 +32,7 @@ export function Fitxa({ producte }: { producte: Producte }) {
   return (
     <section>
       <SiteHeader />
-      <div className="contenidor">
+      <main id="contingut" className="contenidor">
         <BackLink to="botiga" filtre={categoria?.id} className="pagina-tornar">
           Tornar a la botiga
         </BackLink>
@@ -127,7 +127,7 @@ export function Fitxa({ producte }: { producte: Producte }) {
             </button>
           </div>
         </div>
-      </div>
+      </main>
       <SiteFooter />
     </section>
   );

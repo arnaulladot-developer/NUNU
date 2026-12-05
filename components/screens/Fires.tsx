@@ -9,7 +9,7 @@ export function Fires() {
   return (
     <section>
       <SiteHeader />
-      <div className="contenidor">
+      <main id="contingut" className="contenidor">
         <div className="pagina-cap">
           <h1>Fires</h1>
           <p>
@@ -64,7 +64,7 @@ export function Fires() {
             </div>
           ))}
         </div>
-      </div>
+      </main>
       <SiteFooter />
     </section>
   );

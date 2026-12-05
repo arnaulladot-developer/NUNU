@@ -64,6 +64,7 @@ export function Seguiment() {
     <section>
       <SiteHeader />
 
+      <main id="contingut">
       {!resultat && (
         <div className="contenidor">
           <div className="seguiment-cerca">
@@ -195,6 +196,7 @@ export function Seguiment() {
           </div>
         </div>
       )}
+      </main>
 
       <SiteFooter />
     </section>

@@ -4,9 +4,10 @@ import { createHmac } from "node:crypto";
  * IP del visitant a partir de les capçaleres. Cada host posa la seva i només
  * és fiable la que el mateix host sobreescriu: una capçalera que el visitant
  * pot enviar (com `x-forwarded-for` en alguns hosts) es pot falsificar per
- * saltar-se el límit. L'ordre de la llista va de més a menys fiable; quan es
- * decideixi el host definitiu, cal deixar-hi només la seva (vegeu
- * `nunu-estat-i-continuacio.md`, pendent de verificar).
+ * saltar-se el límit. L'ordre de la llista va de més a menys fiable. El host
+ * definitiu és Netlify, que envia `x-nf-client-connection-ip` a cada petició i
+ * és l'única capçalera que garanteix; per això va la primera i les altres
+ * només compten fora de Netlify (desenvolupament local i proves).
  */
 const CAPCALERES_IP = [
   "x-nf-client-connection-ip", // Netlify

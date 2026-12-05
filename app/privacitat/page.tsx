@@ -57,8 +57,9 @@ export default function Page() {
           Stripe, que cobra el pagament. Nosaltres no veiem ni guardem el número de la targeta.
         </li>
         <li>
-          Els proveïdors tecnològics que fan funcionar la web: l’allotjament i la base de dades,
-          que és a la Unió Europea.
+          Els proveïdors tecnològics que fan funcionar la web: l’allotjament (Netlify), les
+          peticions del qual es poden processar en servidors dels Estats Units, i la base de
+          dades (Neon), que és a Frankfurt, dins la Unió Europea.
         </li>
         <li>La gestoria i les administracions públiques, quan la llei ho exigeix.</li>
       </ul>

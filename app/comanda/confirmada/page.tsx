@@ -25,7 +25,7 @@ export default async function Page({ searchParams }: PageProps) {
   return (
     <section>
       <SiteHeader />
-      <div className="contenidor">
+      <main id="contingut" className="contenidor">
         {numero ? (
           <>
             <BuidaCistella />
@@ -58,7 +58,7 @@ export default async function Page({ searchParams }: PageProps) {
             Tornar a l&apos;inici
           </NavLink>
         </p>
-      </div>
+      </main>
       <SiteFooter />
     </section>
   );

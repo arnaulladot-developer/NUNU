@@ -13,6 +13,7 @@ export function Inici() {
     <section>
       <SiteHeader />
 
+      <main id="contingut">
       <div className="hero">
         <div className="placeholder">
           <Image
@@ -36,6 +37,7 @@ export function Inici() {
           </div>
         </div>
       </div>
+      </main>
 
       <div className="hero-panel">
         <div className="contenidor">
